@@ -31,6 +31,10 @@ func TestDefinition(t *testing.T) {
 }
 func TestBuilder(t *testing.T) {
 	b := builder{}
+	nav := b.Manifest().Navigation
+	if len(nav) != 1 || !nav[0].Sidebar || nav[0].Group != "communication" || nav[0].Permission != "forms.manage" || nav[0].Route != "/admin/plugins/forms" {
+		t.Fatalf("unexpected form builder navigation: %+v", nav)
+	}
 	if b.Manifest().Permissions[0] != "forms.manage" || len(b.Labels()) != 4 {
 		t.Fatal("manifest or labels")
 	}

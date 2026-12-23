@@ -11,13 +11,14 @@ buttons. Preview the result without sending any data.
 Use Core v0.2.0-beta.25 or later. Add the bundle to the project binary.
 
 ```sh
-go get github.com/TonkaGo/TonkaGoForms@v0.1.0-beta.1
+go get github.com/TonkaGo/TonkaGoForms@v0.1.0-beta.2
 ```
 
 Import `forms "github.com/TonkaGo/TonkaGoForms"` and register
 `tonkago.WithBundle(forms.Bundle())` in the application options. Rebuild,
 install the translation catalogs and grant **Manage forms** to the
-appropriate roles. This editor needs no additional database tables.
+appropriate roles. Open **Communication → Form builder** in Studio.
+This editor needs no additional database tables.
 
 [Build a working form](docs/usage.md) · [Core forms](https://tonkago.github.io/TonkaGoDocs/Core/forms/)
 

@@ -1,6 +1,6 @@
 # Build a form in Studio
 
-1. Open **Form builder**. Select **Add field**. Set a stable key and a human-readable label.
+1. Open **Communication → Form builder** in Studio. Select **Add field**. Set a stable key and a human-readable label.
 2. Choose text, email, phone, URL, number, date, time, local date-time, textarea, checkbox, select, radio or checkboxes. Enter one option per line for a list.
 3. Mark required fields and use the drag handle or arrow buttons to change their order.
 4. Download the definition or copy it from the JSON field before leaving the page. Paste a saved definition and choose **Load JSON** to continue editing. The preview is disabled and never submits.

@@ -19,10 +19,10 @@ func Bundle() tonkago.Bundle { return builder{} }
 
 func (builder) Manifest() tonkago.BundleManifest {
 	return tonkago.BundleManifest{
-		Key: "forms", Name: "TonkaGoForms", Version: "0.1.0-beta.1", Description: "Build native form definitions",
+		Key: "forms", Name: "TonkaGoForms", Version: "0.1.0-beta.2", Description: "Build native form definitions",
 		Permissions:       []string{"forms.manage"},
 		PermissionCatalog: []tonkago.BundlePermission{{Key: "forms.manage", Label: "Manage forms"}},
-		Navigation:        []tonkago.BundleNavigationItem{{Key: "forms-builder", Label: "Form builder", Icon: "dynamic_form", Route: "/admin/plugins/forms", Sidebar: true, Permission: "forms.manage"}},
+		Navigation:        []tonkago.BundleNavigationItem{{Key: "forms-builder", Label: "Form builder", Icon: "dynamic_form", Route: "/admin/plugins/forms", Sidebar: true, Group: "communication", Permission: "forms.manage"}},
 		Routes:            []tonkago.BundleRoute{{Method: "GET", Path: "/admin/plugins/forms"}, {Method: "GET", Path: "/admin/plugins/forms/builder.js"}, {Method: "GET", Path: "/admin/plugins/forms/builder.css"}},
 	}
 }
