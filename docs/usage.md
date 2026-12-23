@@ -51,6 +51,9 @@ as a definition.
 
 ## Boundaries
 
+An empty or invalid definition makes the page answer with an error. Open the
+page after you publish it. Forms work only on a domain that is entered for the website.
+
 A definition can contain up to 64 fields and 64 KiB. Keys start with a
 letter, followed by letters, digits or underscores. Use distinct keys.
 Do not collect sensitive information in a test form. Labels and choices
