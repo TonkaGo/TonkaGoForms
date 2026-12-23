@@ -1,26 +1,71 @@
 # Build a form in Studio
 
 The form builder is in the menu under **Communication**. You need the right
-**Manage forms** and rights on the objects in the folder `/forms`. Your
-developer sets up the [destinations](project.md) first.
+**Manage forms** and rights on the objects in the folder `/forms`.
 
-![Form builder with a tour feedback form, rules and preview](images/form-builder.png)
+![Form builder with the list of forms, the fields and the preview](images/form-builder.png)
+
+On the left are all forms, in the middle the structure of the open form, on the
+right the preview. The buttons to save are at the bottom, as everywhere in Studio.
 
 ## Create a form
 
-1. Open **Form builder**. On the first visit, choose **Install**. This creates the object class for forms and needs the right to manage classes.
-2. Enter a title. The key follows from it and stays the same after the first save.
-3. Choose a **Destination**. It decides what happens with a submission. You cannot see or change the recipients here.
-4. Select **Add field**, choose the type and enter a label. The key names the value in mails and objects.
-5. Change the order with the drag handle or the arrows.
-6. **Save draft** keeps your work private. **Publish** makes this version visible to visitors.
+1. Open **Form builder**. On the first visit, choose **Install**. This creates the object classes for forms and submissions and needs the right to manage classes.
+2. Select **New form** and enter a title. The key follows from it and stays the same after the first save.
+3. Select **Add field**, choose the type and enter a label. The key names the value in e-mails and submissions.
+4. Open **After sending** and choose at least one step.
+5. **Save draft** keeps your work private. **Publish** makes this version visible to visitors.
 
-The preview comes from the server. It shows the form as visitors get it and
-explains mistakes with the number of the field.
+Change the order with the drag handle or the arrows. Click a field in the
+preview to open its settings. Ctrl+S saves a draft, **Discard** returns to the
+last saved version.
+
+The preview comes from the server and shows the form as visitors get it. If
+something is wrong, it names the field and the reason.
+
+## Place fields side by side
+
+Choose a **Width** for each field: 1/4, 1/3, 1/2, 2/3, 3/4 or 1/1. Fields share
+a row as long as they fit. Two fields with 1/2 stand next to each other, the
+third starts a new row.
+
+On a narrow form every field gets its own row. **Fields share a row from** in
+the form settings sets this limit. The width of the form counts, not the
+window. A form in a narrow column therefore stacks on a large screen too.
+Check it with **Desktop**, **Tablet** and **Phone** above the preview.
+
+## After sending
+
+![Steps after sending: save, e-mail, message and CAPTCHA](images/form-after.png)
+
+| Setting | What happens |
+|---|---|
+| Save submissions in the CMS | Each submission becomes an object in `/form-entries`, in a folder for this form. |
+| Send an e-mail | Sends the chosen e-mail document. Enter up to 10 recipients or leave the field empty to use the address of the document. |
+| Action of the project | Runs a step that your [developer set up](project.md#actions). |
+| Message after sending | Appears above the form. |
+| Or continue on this page | Opens another page of your website, for example `/en/thanks`. |
+| Protect with CAPTCHA | Asks for the [CAPTCHA](#set-up-a-captcha). |
+
+To publish a form, choose a place for the submission: the CMS, an e-mail or an
+action of the project.
+
+**E-mail:** Create an e-mail document first. Its placeholder `all_fields` shows
+all answers, a field key such as `name` shows one. A reply goes to the first
+e-mail field of the form. If you also save submissions, a failed e-mail does
+not lose anything: the visitor sees the message as usual, and the failure is in
+the server log.
+
+**Saved submissions:** Everyone who may view `/form-entries` can read them. Check
+the rights of this folder before you publish the form. The CMS never deletes
+submissions by itself. Delete them when you no longer need them.
+
+> Everyone who may publish objects in `/forms` decides where submissions go,
+> including the recipients. Give this right only to people you trust with the answers.
 
 ## Rules
 
-Open **Help and rules** below a field.
+Open **Help and rules** in a field.
 
 | Rule | Field types |
 |---|---|
@@ -38,6 +83,34 @@ always answers fast. An invalid expression cannot be saved.
 Visitors see the message while they fill in the form. The server checks every
 rule again.
 
+## Set up a CAPTCHA
+
+Select **CAPTCHA** at the top right. You need the right to change system
+settings. The provider applies to all forms, each form switches it on under
+**After sending**.
+
+![CAPTCHA settings with the provider and its keys](images/form-captcha.png)
+
+1. Create a key for your domain at the provider.
+2. Choose the provider and enter the site key and the secret key.
+3. Save, switch on **Protect with CAPTCHA** in the form and publish it.
+4. Send the form once on your website. Only this proves that both keys are right.
+
+| Provider | Visitors see |
+|---|---|
+| Cloudflare Turnstile | A small box, usually without a task |
+| Google reCAPTCHA v3 | Nothing except a badge. Google returns a score, forms below your limit are refused. |
+| Google reCAPTCHA v2 | A checkbox, sometimes a picture task |
+| hCaptcha | A checkbox, sometimes a picture task |
+
+When you save, only Cloudflare reports a wrong secret key. Google and hCaptcha
+do so with the first real submission.
+
+The secret key is stored encrypted and never shown again. If the server sets the
+CAPTCHA with `TONKAGO_CAPTCHA_*`, you cannot change it here. The provider receives
+data of your visitors, so mention it in your privacy policy. Without a CAPTCHA,
+forms are still protected by a hidden field, a minimum time and a rate limit.
+
 ## Show the form on a page
 
 If your project uses the [form brick](brick.md), add the brick **Form** to a
@@ -45,14 +118,13 @@ page and choose the form in its settings. Publish the form first.
 
 ![Public page with the form, a star rating and a message](images/form-page.png)
 
-## Work with saved forms
+## Delete, copy and restore
 
-Forms are normal objects. In the object tree under `/forms` you find versions,
-rights and the option to unpublish. The builder never deletes a form.
-
+- The bin next to a form in the list moves it to the trash after a question. A form that a page still uses is not deleted. Remove it from the page first.
+- Submissions stay when you delete a form.
+- Forms are normal objects. In the object tree under `/forms` you find versions, rights and the option to unpublish. An unpublished form disappears from its pages, the rest of the page stays.
+- **Definition (JSON)** lets you copy fields and widths into another form or project.
 - If someone else saved the form in the meantime, the builder does not overwrite it. Open the form again.
-- An unpublished form disappears from its pages. The rest of the page stays.
-- **Definition (JSON)** lets you copy fields into another form or project.
 
 A form has 1 to 64 fields. Do not ask for sensitive information that you do
 not need.

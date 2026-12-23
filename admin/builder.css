@@ -1,26 +1,78 @@
-.columns { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:1rem; align-items:start; }
-.builder > * + * { margin-top:1rem; }
-.builder aside { position:sticky; top:1rem; }
-.builder header,.tools,.pair { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
-.pair { align-items:start; }
-.builder header { justify-content:space-between; align-items:end; }
-.builder h2 { font-size:1.05rem; margin:0; }
-.builder fieldset { min-width:0; }
-#fields > fieldset { border:1px solid var(--tonkago-color-border); border-radius:.5rem; margin:.75rem 0; padding:.8rem; }
-#fields > fieldset.target { box-shadow:inset 0 3px var(--tonkago-color-primary); }
-#fields > fieldset.is-wrong { border-color:var(--tonkago-color-danger); }
-:is(#settings,#fields) label:not([hidden],.settings-check) { display:grid; gap:.25rem; flex:1; min-width:8rem; }
-:is(#settings,#fields) label,#fields .tools { margin-bottom:.5rem; }
-#fields [hidden] { display:none; }
-#settings header label { max-width:24rem; }
-.builder :is(input:not([type=checkbox],[type=radio]),textarea,select) { min-width:0; width:100%; box-sizing:border-box; }
-#fields .tools select { flex:1; }
-.builder [draggable] { cursor:grab; }
-.builder summary { cursor:pointer; margin:.25rem 0 .5rem; }
-.checks > span { display:block; margin-bottom:.25rem; }
-#fields output { font-size:.85rem; min-height:1.2em; }
-#fields output.is-match { color:var(--tonkago-color-success,inherit); }
-#fields output.is-other,#problem { color:var(--tonkago-color-danger); }
-#preview .tonkago-form { max-width:none; }
-#json { font:.78rem/1.5 monospace; }
-@media(max-width:800px){.columns{grid-template-columns:minmax(0,1fr)}.builder aside{position:static}}
+/* The page itself comes from the settings workspace of the Studio. */
+body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
+.settings-workspace > .page-head { position: relative; }
+.settings-workspace-list input[type=search] { width: 100%; box-sizing: border-box; }
+.settings-workspace-content > .plugin-notice { flex: none; }
+#setup { margin-bottom: var(--tonkago-space-4); }
+
+.builder { display: grid; grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr); gap: var(--tonkago-space-4); align-items: start; }
+.panel, .stage { min-width: 0; border: 1px solid var(--tonkago-color-border); border-radius: var(--tonkago-radius-lg); background: var(--tonkago-color-surface); }
+.panel { display: grid; gap: var(--tonkago-space-2); padding: var(--tonkago-space-3); }
+.panel-title { display: flex; align-items: baseline; gap: var(--tonkago-space-2); margin-top: var(--tonkago-space-2); font-size: .9rem; }
+.panel-title span { color: var(--tonkago-color-text-muted); font-size: .75rem; font-weight: 400; }
+#settings { display: grid; gap: var(--tonkago-space-1); }
+.choice { display: grid; gap: .25rem; font-size: .8rem; }
+.choice > span { color: var(--tonkago-color-text-muted); font-weight: 600; }
+#mail-path { min-width: 0; overflow-wrap: anywhere; }
+.item-body .hint { margin-top: calc(-1 * var(--tonkago-space-2)); font-size: .76rem; }
+#captcha .plugin-notice { margin: 0; }
+.form-entry { position: relative; }
+.form-entry > .settings-workspace-item { padding-right: 2.2rem; }
+.form-delete { position: absolute; top: .2rem; right: .2rem; opacity: 0; }
+.form-delete .material-symbol, #reload .material-symbol { font-size: 1.15rem; }
+.form-entry:hover .form-delete, .form-delete:focus-visible { opacity: 1; }
+@media (hover: none) { .form-delete { opacity: 1; } }
+#fields { display: grid; gap: var(--tonkago-space-1); }
+#fields:empty { display: none; }
+
+/* One entry of the structure: the head is always there, the body opens. */
+.item { min-width: 0; margin: 0; padding: 0; border: 1px solid var(--tonkago-color-border); border-radius: var(--tonkago-radius-md); background: var(--tonkago-color-surface); }
+.item.is-open { border-color: var(--tonkago-color-primary); }
+.item.is-wrong { border-color: var(--tonkago-color-danger); }
+.item.is-before { box-shadow: 0 -3px var(--tonkago-color-primary); }
+.item.is-after { box-shadow: 0 3px var(--tonkago-color-primary); }
+.item-head { display: flex; align-items: center; min-height: 2.4rem; padding: 0 .3rem; }
+.item-drag { flex: none; color: var(--tonkago-color-text-muted); font-size: 1.1rem; cursor: grab; }
+.item-open { flex: 1; display: flex; align-items: center; gap: var(--tonkago-space-2); min-width: 0; min-height: 2.4rem; padding: 0 .4rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.item-open .material-symbol { flex: none; color: var(--tonkago-color-text-muted); font-size: 1.1rem; }
+.item.is-open .item-open .material-symbol { color: var(--tonkago-color-primary); }
+.item-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.item-open small { flex: none; margin-left: auto; color: var(--tonkago-color-text-muted); font-size: .72rem; }
+.item-tool { flex: none; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; border: 0; border-radius: var(--tonkago-radius-sm); background: none; color: var(--tonkago-color-text-muted); cursor: pointer; }
+.item-tool:hover:not(:disabled) { background: var(--tonkago-color-surface-muted); color: var(--tonkago-color-text); }
+.item-tool:disabled { opacity: .3; cursor: default; }
+.item-body, .item-body .group, .item-body details[open] { display: grid; gap: var(--tonkago-space-3); }
+.item-body { padding: var(--tonkago-space-2) var(--tonkago-space-3) var(--tonkago-space-3); border-top: 1px solid var(--tonkago-color-border); }
+.item-body label:not(.checkbox), .widths { display: grid; gap: .25rem; align-content: start; min-width: 0; color: var(--tonkago-color-text-muted); font-size: .8rem; font-weight: 600; }
+.item-body :is(input:not([type=checkbox]), select, textarea), .definition textarea { width: 100%; min-width: 0; box-sizing: border-box; color: var(--tonkago-color-text); font-size: .9rem; font-weight: 400; }
+.item-body .checkbox { font-size: .85rem; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tonkago-space-2); }
+.builder .document-panel-modes { margin: 0; }
+.panel summary { font-size: .85rem; cursor: pointer; }
+.checks { display: grid; gap: var(--tonkago-space-1); font-size: .8rem; }
+.checks > span { color: var(--tonkago-color-text-muted); font-weight: 600; }
+.item-body output { min-height: 1.2em; font-weight: 400; }
+.item-body output.is-match { color: var(--tonkago-color-success); }
+.item-body output.is-other { color: var(--tonkago-color-danger); }
+.definition textarea { margin: var(--tonkago-space-2) 0; font: .76rem/1.5 var(--tonkago-font-mono); }
+
+/* The preview is a page of the website, so it stays light in dark mode. */
+.stage { position: sticky; top: 0; overflow: hidden; }
+.stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tonkago-space-3); padding: var(--tonkago-space-2) var(--tonkago-space-3); border-bottom: 1px solid var(--tonkago-color-border); }
+.stage-bar h2 { font-size: 1rem; }
+.stage-bar .document-panel-modes { width: 15rem; margin-left: auto; }
+.stage > .plugin-notice { margin: var(--tonkago-space-3) var(--tonkago-space-3) 0; }
+.sheet { box-sizing: border-box; width: calc(100% - 2 * var(--tonkago-space-3)); margin: var(--tonkago-space-3) auto; padding: clamp(1rem, 4%, 2rem); border: 1px solid #e2ded8; border-radius: var(--tonkago-radius-lg); background: #fff; color: #222; color-scheme: light; box-shadow: var(--tonkago-shadow-md, 0 6px 24px rgb(0 0 0 / 8%)); transition: max-width .2s; }
+.stage { background: var(--tonkago-color-surface-muted); }
+.stage-bar { background: var(--tonkago-color-surface); }
+.sheet[data-device=tablet] { max-width: 34rem; }
+.sheet[data-device=phone] { max-width: 22rem; }
+.sheet.is-stale #preview { opacity: .5; }
+.sheet .studio-empty { color: #6b665f; }
+#preview .tonkago-form { margin: 0 auto; }
+#preview .tonkago-form-field { border-radius: .3rem; cursor: pointer; }
+#preview .tonkago-form-field :is(input, select, textarea, label) { cursor: inherit; pointer-events: none; }
+#preview .tonkago-form-field:hover { outline: 1px dashed #b9b2a8; outline-offset: .35rem; }
+#preview .tonkago-form-field.is-chosen { outline: 2px solid var(--tonkago-color-primary); outline-offset: .35rem; }
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+@media (max-width: 960px) { .builder { grid-template-columns: minmax(0, 1fr); } .stage { position: static; } }

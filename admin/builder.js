@@ -8,6 +8,11 @@ const kinds = {
   date: "Date", time: "Time", "datetime-local": "Date and time", checkbox: "Checkbox",
   select: "Selection list", radio: "Single choice", checkboxes: "Multiple choice",
 };
+const icons = {
+  text: "short_text", textarea: "notes", email: "mail", tel: "call", url: "link", number: "pin", date: "calendar_today",
+  time: "schedule", "datetime-local": "event", checkbox: "check_box", select: "list", radio: "radio_button_checked", checkboxes: "checklist",
+};
+const widths = {3: "1/4", 4: "1/3", 6: "1/2", 8: "2/3", 9: "3/4"};
 const presets = [
   ["Any text", "", ""],
   ["Swiss postcode", "[1-9][0-9]{3}", "Enter a postcode with 4 digits."],
@@ -21,7 +26,8 @@ const fields = get("fields");
 const json = get("json");
 const rows = () => Array.from(fields.children);
 const custom = {};
-let csrf = "", project = {checks: []}, current = {id: 0, base: ""}, dirty = false, busy = false, valid = false;
+let ownKey = false;
+let csrf = "", project = {checks: [], targets: [], forms: []}, current = {id: 0, base: ""}, stored = {}, mail = 0, dirty = false, busy = false, valid = false;
 
 // fits tells which settings a field type has.
 function fits(kind, part) {
@@ -75,6 +81,7 @@ function read(row) {
   const out = {name: el.key.value.trim(), kind, label: el.label.value.trim(), required: el.required.checked};
   const text = name => { const value = el[name].value.trim(); if (value) out[name] = value; };
   const number = name => { if (el[name].value !== "") out[name] = Number(el[name].value); };
+  if (row.dataset.width !== "12") out.width = Number(row.dataset.width);
   text("help");
   if (fits(kind, "placeholder")) text("placeholder");
   if (fits(kind, "options")) out.options = el.options.value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -88,25 +95,65 @@ function read(row) {
   return out;
 }
 
+// definition is a plain field list, or an object when the form has a setting.
+function definition() {
+  const list = rows().map(read), stack = settings.stack.value;
+  return stack === "medium" ? list : {stack, fields: list};
+}
+
 function show() {
   const list = rows();
   list.forEach((row, i) => {
-    row.querySelectorAll("[data-for]").forEach(part => { part.hidden = !fits(row.elements.kind.value, part.dataset.for); });
-    row.querySelector("[data-pattern]").hidden = !row.elements.pattern.value;
+    const el = row.elements, width = Number(row.dataset.width);
+    row.querySelectorAll("[data-for]").forEach(part => { part.hidden = !fits(el.kind.value, part.dataset.for); });
+    row.querySelector("[data-pattern]").hidden = !el.pattern.value;
     row.querySelector("[data-step='-1']").disabled = i === 0;
     row.querySelector("[data-step='1']").disabled = i === list.length - 1;
+    row.querySelector(".item-label").textContent = el.label.value.trim() || t("New field");
+    row.querySelector("small").textContent = (el.required.checked ? "* " : "") + (widths[width] || "");
+    row.querySelector("[data-icon]").textContent = icons[el.kind.value] || "extension";
+    row.querySelectorAll("[data-width]").forEach(button => {
+      const active = Number(button.dataset.width) === width;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active);
+    });
   });
   get("add").disabled = list.length >= 64;
-  json.value = JSON.stringify(list.map(read), null, 2);
+  get("field-count").textContent = list.length || "";
+  json.value = JSON.stringify(definition(), null, 2);
   refresh();
 }
 
+// open shows the settings of one entry of the structure and marks its field.
+function open(item) {
+  document.querySelectorAll(".item").forEach(other => {
+    const active = other === item;
+    other.classList.toggle("is-open", active);
+    other.querySelector(".item-body").hidden = !active;
+    other.querySelector(".item-open").setAttribute("aria-expanded", active);
+  });
+  mark();
+}
+const shown = () => Array.from(get("preview").querySelectorAll("form > .tonkago-form-field"));
+function mark() {
+  const list = rows();
+  shown().forEach((field, i) => field.classList.toggle("is-chosen", !!list[i]?.classList.contains("is-open")));
+}
+
+const delivers = () => settings.entries.checked || mail > 0 || settings.target.value !== "";
 function buttons() {
-  const open = valid && !busy && project.installed && settings.title.value.trim() !== "";
-  get("save").disabled = !open;
-  get("publish").disabled = !open || !settings.target.value;
+  const ready = valid && !busy && project.installed && settings.title.value.trim() !== "";
+  get("save").disabled = !ready;
+  get("publish").disabled = !ready || !delivers();
+  get("publish").title = ready && !delivers() ? t("Choose what happens with a submission.") : "";
+  get("discard").disabled = busy || !dirty;
   get("export").disabled = !valid;
   settings.key.readOnly = current.id > 0;
+  get("name").textContent = settings.title.value.trim() || t("New form");
+  get("unsaved").hidden = !dirty;
+  get("mail-settings").hidden = get("mail-clear").hidden = !mail;
+  get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
+  get("steps").textContent = delivers() ? "" : t("not set");
 }
 
 // refresh asks the server for the preview. It applies the same rules as for
@@ -121,14 +168,17 @@ function refresh() {
     let html = "", problem = "", wrong = 0;
     if (list.length) {
       try {
-        html = (await call("check", {fields: list.map(read), submit_label: settings.submit_label.value})).html;
+        html = (await call("check", {fields: definition(), submit_label: settings.submit_label.value})).html;
       } catch (error) { problem = error.message; wrong = error.field; }
     }
     if (turn !== round) return;
     valid = html !== "";
     // The server escapes all texts of the form.
     if (valid || !list.length) get("preview").innerHTML = html;
+    get("empty").hidden = list.length > 0;
+    get("sheet").classList.toggle("is-stale", !valid && list.length > 0);
     list.forEach((row, i) => row.classList.toggle("is-wrong", i + 1 === wrong));
+    mark();
     get("problem").textContent = wrong ? t("Field %d").replace("%d", wrong) + ": " + problem : problem;
     get("problem").hidden = !problem;
     buttons();
@@ -171,6 +221,9 @@ function append(f) {
     label.append(input, " " + check.label);
     row.querySelector(".checks").append(label);
   });
+  row.dataset.width = f.width || 12;
+  row.querySelectorAll("[data-width]").forEach(button => button.onclick = () => { row.dataset.width = button.dataset.width; change(); });
+  row.querySelector(".item-open").onclick = () => open(row.classList.contains("is-open") ? null : row);
   el.kind.value = f.kind;
   el.key.value = f.name;
   el.label.value = f.label;
@@ -196,67 +249,152 @@ function append(f) {
     change();
   });
   row.ondragstart = e => { dragged = row; e.dataTransfer.setData("text/plain", f.name); };
-  row.ondragover = e => { if (dragged && dragged !== row) { e.preventDefault(); row.classList.add("target"); } };
-  row.ondragleave = () => row.classList.remove("target");
+  row.ondragover = e => {
+    if (!dragged || dragged === row) return;
+    e.preventDefault();
+    const box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+    row.classList.toggle("is-after", after);
+    row.classList.toggle("is-before", !after);
+  };
+  row.ondragleave = () => row.classList.remove("is-before", "is-after");
   row.ondrop = e => {
     e.preventDefault();
     if (dragged && dragged !== row) {
-      if (rows().indexOf(dragged) < rows().indexOf(row)) row.after(dragged);
-      else row.before(dragged);
+      if (row.classList.contains("is-after")) row.after(dragged); else row.before(dragged);
       change();
     }
-    row.classList.remove("target");
+    row.classList.remove("is-before", "is-after");
   };
-  row.ondragend = () => { dragged = undefined; rows().forEach(r => r.classList.remove("target")); };
+  row.ondragend = () => { dragged = undefined; rows().forEach(r => r.classList.remove("is-before", "is-after")); };
   fields.append(row);
+  return row;
 }
 
-// fill shows a form; without one it starts empty.
+function setMail(id, path) {
+  mail = id || 0;
+  get("mail-path").textContent = mail ? path || "#" + mail : "";
+}
+
+function badge(published) {
+  const state = get("state");
+  state.hidden = !current.id;
+  state.textContent = t(published ? "Published" : "Draft");
+  state.classList.toggle("is-success", !!published);
+}
+
+// fill shows a form, without one it starts empty.
 function fill(form) {
+  stored = form;
   current = {id: form.id || 0, base: form.base || ""};
-  for (const name of ["title", "key", "submit_label", "message"]) settings[name].value = form[name] || "";
+  const saved = Array.isArray(form.fields) ? {fields: form.fields} : form.fields || {};
+  for (const name of ["title", "key", "submit_label", "message", "mail_to", "redirect"]) settings[name].value = form[name] || "";
+  for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
+  settings.stack.value = saved.stack || "medium";
+  setMail(form.mail, form.mail_path);
   const target = settings.target;
-  target.replaceChildren(new Option(t("Choose a destination"), ""));
+  target.replaceChildren(new Option(t("None"), ""));
   project.targets.forEach(entry => target.add(new Option(entry.label, entry.name)));
   if (form.target && !project.targets.some(entry => entry.name === form.target)) target.add(new Option(form.target, form.target));
   target.value = form.target || "";
+  get("target-row").hidden = target.options.length < 2;
   fields.replaceChildren();
-  (Array.isArray(form.fields) ? form.fields : []).forEach(append);
-  get("forms").value = current.id;
-  get("state").textContent = current.id ? t(form.published ? "Published" : "Draft") : "";
-  dirty = false;
+  (Array.isArray(saved.fields) ? saved.fields : []).forEach(append);
+  dirty = ownKey = false;
+  badge(form.published);
+  listForms();
   show();
+  open(current.id ? null : get("general"));
+}
+
+function symbol(name) {
+  const icon = document.createElement("span");
+  icon.className = "material-symbol";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = name;
+  return icon;
 }
 
 function listForms() {
-  const list = get("forms");
-  list.replaceChildren(new Option(t("New form"), 0));
-  project.forms.forEach(form => list.add(new Option(form.title + (form.published ? "" : " (" + t("Draft") + ")"), form.id)));
-  list.value = current.id;
+  const words = get("search").value.trim().toLowerCase();
+  get("count").textContent = project.forms.length || "";
+  get("forms").replaceChildren(...project.forms.filter(form => form.title.toLowerCase().includes(words)).map(form => {
+    const entry = document.createElement("div"), button = document.createElement("button"), remove = document.createElement("button");
+    const label = document.createElement("span"), active = form.id === current.id;
+    entry.className = "form-entry";
+    button.type = remove.type = "button";
+    button.className = "settings-workspace-item" + (active ? " active" : "");
+    if (active) button.setAttribute("aria-current", "page");
+    label.className = "settings-workspace-item-label";
+    label.textContent = form.title;
+    button.append(symbol("dynamic_form"), label);
+    if (!form.published) {
+      const meta = document.createElement("span");
+      meta.className = "settings-workspace-item-meta studio-pill";
+      meta.textContent = t("Draft");
+      button.append(meta);
+    }
+    button.onclick = () => go(form.id);
+    remove.className = "item-tool form-delete";
+    remove.title = t("Delete");
+    remove.setAttribute("aria-label", t("Delete") + ": " + form.title);
+    remove.append(symbol("delete"));
+    remove.onclick = () => drop(form);
+    entry.append(button, remove);
+    return entry;
+  }));
 }
 
 async function start() {
   project = await call("start");
   project.types.forEach(type => { custom[type.name] = type; });
   get("setup").hidden = project.installed;
-  get("no-target").hidden = project.targets.length > 0;
-  listForms();
+  get("captcha-open").hidden = !project.captcha?.editable;
+}
+
+const mayLeave = async () => !dirty || await bridge("confirm", {title: t("Form builder"), message: t("Discard the unsaved changes?"), confirm_label: t("Discard")});
+
+// go opens another form, 0 is a new one.
+async function go(id, force) {
+  try {
+    if (busy || !force && !await mayLeave()) return;
+    notice("");
+    fill(id ? await call("form?id=" + id) : {});
+  } catch (error) { notice(error.message, "error"); }
+}
+
+// drop deletes through the Studio API: rights, trash and the check for pages
+// that use the form are the same as for every object.
+async function drop(form) {
+  try {
+    const sure = await bridge("confirm", {title: t("Delete form"), message: t("Move the form “%s” to the trash?").replace("%s", form.title), confirm_label: t("Delete"), danger: true});
+    if (!sure) return;
+    const response = await fetch("/admin/api/v1/objects/" + form.id, {method: "DELETE", credentials: "same-origin", headers: {"X-CSRF-Token": csrf}});
+    if (response.status === 409) throw new Error(t("The form is still used, for example on a page. Remove it there first."));
+    if (!response.ok) throw new Error(t(response.status === 403 ? "You do not have the rights for this." : "The server could not finish the request."));
+    await start();
+    if (form.id === current.id) fill({}); else listForms();
+    notice(t("The form is in the trash."), "success");
+    bridge("refresh").catch(() => {});
+  } catch (error) { notice(error.message, "error"); }
 }
 
 async function store(publish) {
   busy = true;
   buttons();
   try {
-    const answer = await call("save", {
-      id: current.id, base: current.base, key: settings.key.value.trim(), title: settings.title.value, target: settings.target.value,
-      submit_label: settings.submit_label.value, message: settings.message.value, fields: rows().map(read), publish,
-    });
+    const form = {
+      key: settings.key.value.trim(), title: settings.title.value, submit_label: settings.submit_label.value, fields: definition(),
+      target: settings.target.value, entries: settings.entries.checked, mail, mail_to: settings.mail_to.value,
+      message: settings.message.value, redirect: settings.redirect.value, captcha: settings.captcha.checked,
+    };
+    const answer = await call("save", {...form, id: current.id, base: current.base, publish});
     current = {id: answer.id, base: answer.base};
+    stored = {...form, ...answer, mail_path: get("mail-path").textContent};
     settings.key.value = answer.key;
     dirty = false;
-    project.forms = (await call("start")).forms;
+    badge(answer.published);
+    await start();
     listForms();
-    get("state").textContent = t(answer.published ? "Published" : "Draft");
     notice(t(publish ? "The form is published." : "The draft is saved. Visitors see the published version."), "success");
   } catch (error) { notice(error.message, "error"); }
   busy = false;
@@ -265,49 +403,119 @@ async function store(publish) {
 
 fields.onsubmit = get("settings").onsubmit = e => e.preventDefault();
 fields.oninput = change;
-let ownKey = false;
 get("settings").oninput = e => {
-  if (e.target.id === "forms") return;
   if (e.target.name === "key") ownKey = settings.key.value !== "";
   if (e.target.name === "title" && !current.id && !ownKey) {
     settings.key.value = settings.title.value.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
   }
-  dirty = true;
-  notice("");
-  if (e.target.name === "submit_label") refresh(); else buttons();
+  touched();
+  if (e.target.name === "stack") show(); else if (e.target.name === "submit_label") refresh(); else buttons();
 };
-get("forms").onchange = async e => {
-  const id = Number(e.target.value);
-  try {
-    if (dirty && !await bridge("confirm", {title: t("Form builder"), message: t("Discard the unsaved changes?"), confirm_label: t("Discard")})) {
-      e.target.value = current.id;
-      return;
-    }
-    notice("");
-    ownKey = false;
-    fill(id ? await call("form?id=" + id) : {});
-  } catch (error) { e.target.value = current.id; notice(error.message, "error"); }
-};
+function touched() { dirty = true; notice(""); }
+document.querySelectorAll("#settings .item").forEach(item => {
+  item.querySelector(".item-open").onclick = () => open(item.classList.contains("is-open") ? null : item);
+});
+get("search").oninput = listForms;
+get("new").onclick = async () => { await go(0); settings.title.focus(); };
+get("reload").onclick = async () => { if (await mayLeave()) { await start(); await go(current.id, true); } };
+get("discard").onclick = () => { notice(""); fill(stored); };
 get("add").onclick = () => {
   let i = 1;
   while (rows().some(row => row.elements.key.value === "field" + i)) i++;
-  append({kind: "text", name: "field" + i, label: ""});
+  const row = append({kind: "text", name: "field" + i, label: ""});
   change();
-  fields.lastElementChild.elements.label.focus();
+  open(row);
+  row.elements.label.focus();
+};
+get("preview").onclick = e => {
+  const row = rows()[shown().indexOf(e.target.closest(".tonkago-form-field"))];
+  e.preventDefault();
+  if (!row) return;
+  open(row);
+  row.scrollIntoView({block: "nearest"});
+  row.elements.label.focus({preventScroll: true});
+};
+get("devices").onclick = e => {
+  const chosen = e.target.closest("[data-device]");
+  if (!chosen) return;
+  get("sheet").dataset.device = chosen.dataset.device;
+  get("devices").querySelectorAll("button").forEach(button => {
+    button.classList.toggle("is-active", button === chosen);
+    button.setAttribute("aria-pressed", button === chosen);
+  });
+};
+new ResizeObserver(() => {
+  const form = get("preview").firstElementChild && get("preview").querySelector("form");
+  get("size").textContent = form ? Math.round(form.getBoundingClientRect().width) + " px" : "";
+}).observe(get("preview"));
+get("mail-choose").onclick = async () => {
+  try {
+    const picked = await bridge("select", {kinds: ["document"]});
+    if (!picked) return;
+    setMail(Number(picked.id), picked.path);
+    touched();
+    buttons();
+  } catch (error) { notice(error.message, "error"); }
+};
+get("mail-clear").onclick = () => { setMail(0); touched(); buttons(); };
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    if (!get("save").disabled) store(false);
+  }
+});
+
+const captcha = get("captcha").querySelector("form").elements;
+function captchaFields() {
+  const provider = captcha.provider.value, saved = project.captcha;
+  get("captcha-keys").hidden = !provider;
+  get("score").hidden = provider !== "recaptcha-v3";
+  get("secret-hint").textContent = saved.secret_set && provider === saved.provider ? t("A secret key is stored. Leave this empty to keep it.") : "";
+}
+get("captcha-open").onclick = () => {
+  const saved = project.captcha;
+  captcha.provider.value = saved.provider;
+  captcha.site_key.value = saved.site_key;
+  captcha.secret.value = "";
+  captcha.min_score.value = saved.min_score || 0.5;
+  get("captcha-fixed").hidden = !saved.fixed;
+  for (const name of ["provider", "site_key", "secret", "min_score"]) captcha[name].disabled = saved.fixed;
+  get("captcha-save").hidden = saved.fixed;
+  get("captcha-problem").hidden = true;
+  captchaFields();
+  get("captcha").showModal();
+};
+captcha.provider.onchange = () => { captcha.secret.value = ""; captchaFields(); };
+get("captcha-close").onclick = () => get("captcha").close();
+get("captcha").querySelector("form").onsubmit = async e => {
+  e.preventDefault();
+  get("captcha-save").disabled = true;
+  try {
+    project.captcha = await call("captcha", {
+      provider: captcha.provider.value, site_key: captcha.site_key.value.trim(), secret: captcha.secret.value.trim(),
+      min_score: captcha.provider.value === "recaptcha-v3" ? Number(captcha.min_score.value) : 0,
+    });
+    get("captcha").close();
+    notice(t("The CAPTCHA settings are saved."), "success");
+    buttons();
+  } catch (error) { get("captcha-problem").textContent = error.message; get("captcha-problem").hidden = false; }
+  captcha.secret.value = "";
+  get("captcha-save").disabled = false;
 };
 get("save").onclick = () => store(false);
 get("publish").onclick = () => store(true);
 get("install").onclick = async () => {
-  try { await call("setup", {}); await start(); notice(t("Forms can now be saved."), "success"); buttons(); }
+  try { await call("setup", {}); await start(); listForms(); notice(t("Forms can now be saved."), "success"); buttons(); }
   catch (error) { notice(error.message, "error"); }
 };
 get("load").onclick = () => {
   try {
-    const data = JSON.parse(json.value);
+    const loaded = JSON.parse(json.value), data = Array.isArray(loaded) ? loaded : loaded.fields;
     if (!Array.isArray(data) || data.length > 64 || data.some(f => !f || typeof f !== "object")) throw new Error();
+    settings.stack.value = ["small", "large"].includes(loaded.stack) ? loaded.stack : "medium";
     fields.replaceChildren();
-    data.forEach(f => append({...f, name: String(f.name ?? ""), kind: String(f.kind ?? "text"), label: String(f.label ?? ""),
+    data.forEach(f => append({...f, name: String(f.name ?? ""), kind: String(f.kind ?? "text"), label: String(f.label ?? ""), width: widths[f.width] ? f.width : 12,
       options: Array.isArray(f.options) ? f.options.map(String) : [], checks: Array.isArray(f.checks) ? f.checks.map(String) : []}));
     change();
   } catch { get("problem").textContent = t("The definition is not a valid field list."); get("problem").hidden = false; }
@@ -315,7 +523,7 @@ get("load").onclick = () => {
 get("export").onclick = () => {
   const link = document.createElement("a");
   link.download = (settings.key.value || "form") + ".json";
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(rows().map(read), null, 2)], {type: "application/json"}));
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(definition(), null, 2)], {type: "application/json"}));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
@@ -325,6 +533,6 @@ get("export").onclick = () => {
     const me = await fetch("/admin/api/v1/auth/me", {credentials: "same-origin"});
     csrf = (await me.json()).csrf_token || "";
     await start();
-    fill({});
+    fill(project.forms.length ? await call("form?id=" + project.forms[0].id) : {});
   } catch (error) { notice(error.message, "error"); }
 })();

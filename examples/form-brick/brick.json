@@ -8,7 +8,7 @@
     { "name": "heading", "type": "input", "label": "Heading" }
   ],
   "settings": [
-    { "name": "form", "type": "element", "label": "Form", "allowed": ["object"], "allowed_object_types": ["object"], "allowed_classes": ["form_definition"] }
+    { "name": "form", "type": "element", "label": "Form", "allowed": ["object"], "allowed_object_types": ["object"], "allowed_classes": ["form_definition"], "display": "select" }
   ],
   "css": ["form.css"],
   "translations": {

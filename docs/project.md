@@ -1,42 +1,44 @@
 # Set up forms in a project
 
-The project decides what happens with a submission. Editors choose from
-what you register here. They cannot enter recipients, code or addresses.
+Without any options, editors can save submissions in the CMS and send them
+with an e-mail document:
+
+```go
+builder, err := forms.New()
+```
+
+Add options for steps, checks and field types that need code. Editors choose
+from what you register and never enter code.
+
+## Actions
+
+An action is a step in Go, for example to pass a submission to another
+system. Editors find it under **After sending** as **Action of the project**.
 
 ```go
 builder, err := forms.New(
 	forms.WithTargets(forms.Target{
-		Name:  "contact",
-		Label: "Contact",
-		Configure: func(d *form.Definition, info forms.Info) error {
-			d.Mail(form.Mail{
-				Document:     "/emails/contact",
-				To:           []string{"office@example.com"},
-				ReplyToField: "email",
-			}).Flash("Thank you for your message.")
+		Name:  "crm",
+		Label: "Send to the CRM",
+		Configure: func(d *form.Definition, _ forms.Info) error {
+			d.After(func(ctx context.Context, s *form.Submission) error {
+				return crm.Add(ctx, s.Values)
+			})
 			return nil
 		},
 	}),
 )
-if err != nil {
-	return err
-}
-return tonkago.Run(os.Args[1:], os.Stdout, tonkago.WithBundle(builder))
 ```
 
-`forms.Bundle()` without options still works. Editors can then build and
-download definitions, but not publish forms.
-
-## Destinations
-
-`Configure` gets the finished [form definition](https://tonkago.github.io/TonkaGoDocs/Core/forms/).
-Use everything the Core offers: `Mail`, `SaveObject`, `Before`, `After`,
-`Captcha`, `Redirect`. It runs on each request, so do not open connections there.
+`crm.Add` stands for your own function. `Configure` gets the finished
+[form definition](https://tonkago.github.io/TonkaGoDocs/Core/forms/) and can use
+everything the Core offers: `Mail`, `SaveObject`, `Before`, `After`, `Captcha`,
+`Redirect`. It runs on each request, so do not open connections there.
 
 - `info` has the ID, key and title of the form.
 - Return an error when the form lacks a field you need. The builder then refuses to save. `ReplyToField` checks its field by itself.
-- `Name` is stored with the form. A form whose destination no longer exists is not shown and accepts nothing.
-- The editor's button text and message replace yours.
+- `Name` is stored with the form. A form whose action no longer exists is not shown and accepts nothing.
+- The editor's button text, message and page after sending replace yours.
 
 ## Checks
 
@@ -124,10 +126,34 @@ Add `tonkago.WithControllers([]site.Registration{page})` to the options. Paste
 the JSON of the builder into the property `booking_fields`. With an invalid
 definition the page appears without the form and the log names the cause.
 
+The definition is a list of fields or, with a limit for the columns, an object:
+
+```json
+{"stack": "small", "fields": [
+  {"name": "first_name", "label": "First name", "kind": "text", "width": 6},
+  {"name": "last_name", "label": "Last name", "kind": "text", "width": 6}
+]}
+```
+
+`width` counts columns of 12. In Go, use
+[`form.Width`](https://tonkago.github.io/TonkaGoDocs/Core/forms/#fields-side-by-side).
+
+## Saved submissions
+
+Submissions are unpublished objects of the class `form_entry` in
+`/form-entries/<form key>`. `summary` holds labels and values as text, `values`
+the same as JSON by field key. Read them with
+[`bundle.ObjectQuery`](https://tonkago.github.io/TonkaGoDocs/Core/bundles/) or
+export them from the object list. Plan how long you keep them, the bundle
+deletes nothing.
+
 ## Security
 
 - `Load` returns only published objects of the class `form_definition`.
 - Labels, help and options are escaped. An own field type must escape its values itself.
 - The builder saves with the rights of the user. All writes need the CSRF token.
-- The Core protects submissions with a token, a rate limit, a hidden trap field and a minimum time. Add `d.Captcha()` in the destination if you need more.
+- To choose an e-mail document, the user must be allowed to view it. Recipients are plain addresses without names or line breaks.
+- The page after sending must be on the same website.
+- Visitors can never read saved submissions.
+- The Core protects submissions with a token, a rate limit, a hidden trap field and a minimum time. A form with a CAPTCHA refuses every submission while none is set up.
 - Forms work only on a domain that is entered for the website.

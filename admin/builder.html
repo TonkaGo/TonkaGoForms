@@ -6,103 +6,207 @@
   <title>{{t "Form builder"}}</title>
   <link rel="stylesheet" href="/admin/plugin-ui.css">
   <link rel="stylesheet" href="/admin/plugins/forms/builder.css">
-  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
   <script type="application/json" id="texts">{{.Texts}}</script>
   <script defer src="/admin/plugins/forms/builder.js"></script>
 </head>
 <body class="plugin-page">
-<header class="page-head">
-  <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">dynamic_form</span></span>
-  <h1 class="page-head-title">{{t "Form builder"}}</h1>
-</header>
-<main class="studio-page builder">
-  <p id="notice" class="plugin-notice" role="status" hidden></p>
-  <section class="studio-card" id="setup" hidden>
-    <h2>{{t "Save forms in the CMS"}}</h2>
-    <p>{{t "The object class for forms is missing. Install it once. Until then you can download a definition."}}</p>
-    <button type="button" id="install">{{t "Install"}}</button>
-  </section>
-  <form class="studio-card" id="settings" autocomplete="off">
-    <header>
-      <label>{{t "Form"}}<select id="forms"></select></label>
-      <div class="tools">
-        <span id="state"></span>
-        <button type="button" id="save">{{t "Save draft"}}</button>
-        <button type="button" id="publish" class="primary">{{t "Publish"}}</button>
-      </div>
-    </header>
-    <div class="pair">
-      <label>{{t "Title"}}<input name="title" maxlength="120" required></label>
-      <label>{{t "Key"}}<input name="key" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*"></label>
-      <label>{{t "Destination"}}<select name="target"></select></label>
-    </div>
-    <div class="pair">
-      <label>{{t "Button text"}}<input name="submit_label" maxlength="50"></label>
-      <label>{{t "Message after sending"}}<input name="message" maxlength="250"></label>
-    </div>
-    <p id="no-target" hidden>{{t "Your project has not set up a destination yet. You can save drafts, but not publish."}}</p>
-  </form>
-  <div class="columns">
-    <section class="studio-card">
-      <header><h2>{{t "Fields"}}</h2><button type="button" id="add">{{t "Add field"}}</button></header>
-      <form id="fields" autocomplete="off"></form>
-    </section>
-    <aside class="studio-card">
-      <header><h2>{{t "Preview"}}</h2></header>
-      <p id="problem" role="alert" hidden></p>
-      <div id="preview"></div>
-      <details>
-        <summary>{{t "Definition"}} (JSON)</summary>
-        <textarea id="json" aria-label="{{t "Definition"}}" spellcheck="false" rows="8"></textarea>
-        <div class="tools">
-          <button type="button" id="load">{{t "Load JSON"}}</button>
-          <button type="button" id="export">{{t "Download"}}</button>
-        </div>
-      </details>
+<div class="settings-workspace">
+  <header class="page-head">
+    <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">dynamic_form</span></span>
+    <h1 class="page-head-title">{{t "Form builder"}}</h1>
+    <span class="page-head-meta" id="count"></span>
+    <div class="page-head-actions"><button type="button" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> CAPTCHA</button></div>
+  </header>
+  <main class="settings-workspace-main">
+    <aside class="settings-workspace-list">
+      <input type="search" id="search" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}">
+      <button type="button" class="settings-workspace-create" id="new"><span class="material-symbol" aria-hidden="true">add</span> {{t "New form"}}</button>
+      <nav id="forms" aria-label="{{t "Forms"}}"></nav>
     </aside>
-  </div>
-</main>
+    <div class="settings-workspace-content">
+      <p id="notice" class="plugin-notice" role="status" hidden></p>
+      <div class="settings-workspace-body">
+        <section class="studio-card" id="setup" hidden>
+          <h2>{{t "Save forms in the CMS"}}</h2>
+          <p>{{t "The object classes for forms are missing or from an older version. Install them once. Until then you can download a definition."}}</p>
+          <div><button type="button" class="primary" id="install">{{t "Install"}}</button></div>
+        </section>
+        <div class="builder">
+          <section class="panel" aria-label="{{t "Structure"}}">
+            <form id="settings" autocomplete="off">
+              <div class="item" id="general">
+                <div class="item-head">
+                  <button type="button" class="item-open" aria-expanded="false"><span class="material-symbol" aria-hidden="true">tune</span><span class="item-label">{{t "Form settings"}}</span></button>
+                </div>
+                <div class="item-body" hidden>
+                  <label>{{t "Title"}}<input name="title" maxlength="120" required></label>
+                  <label>{{t "Key"}}<input name="key" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*"></label>
+                  <label>{{t "Button text"}}<input name="submit_label" maxlength="50"></label>
+                  <label>{{t "Fields share a row from"}}
+                    <select name="stack">
+                      <option value="small">350 px</option>
+                      <option value="medium">480 px</option>
+                      <option value="large">600 px</option>
+                    </select>
+                  </label>
+                  <p class="hint">{{t "Below this width every field gets its own row. The width of the form counts, not the window."}}</p>
+                </div>
+              </div>
+              <div class="item" id="after">
+                <div class="item-head">
+                  <button type="button" class="item-open" aria-expanded="false"><span class="material-symbol" aria-hidden="true">send</span><span class="item-label">{{t "After sending"}}</span><small id="steps"></small></button>
+                </div>
+                <div class="item-body" hidden>
+                  <label class="checkbox"><input type="checkbox" name="entries"> {{t "Save submissions in the CMS"}}</label>
+                  <p class="hint">{{t "They are objects in the folder form-entries. Everyone who may view this folder can read them. Delete them when you no longer need them."}}</p>
+                  <div class="choice">
+                    <span>{{t "Send an e-mail"}}</span>
+                    <div class="plugin-actions">
+                      <button type="button" class="is-small" id="mail-choose">{{t "Choose e-mail document"}}</button>
+                      <span id="mail-path"></span>
+                      <button type="button" class="item-tool" id="mail-clear" aria-label="{{t "Remove"}}" title="{{t "Remove"}}">×</button>
+                    </div>
+                  </div>
+                  <div class="group" id="mail-settings" hidden>
+                    <label>{{t "Recipients"}}<input name="mail_to" maxlength="500" placeholder="office@example.com" spellcheck="false"></label>
+                    <p class="hint">{{t "Separate addresses with commas. If empty, the address of the e-mail document applies. The placeholder all_fields shows all answers."}}</p>
+                  </div>
+                  <label id="target-row">{{t "Action of the project"}}<select name="target"></select></label>
+                  <label>{{t "Message after sending"}}<textarea name="message" maxlength="250" rows="2"></textarea></label>
+                  <label>{{t "Or continue on this page"}}<input name="redirect" maxlength="250" placeholder="/en/thanks" spellcheck="false"></label>
+                  <label class="checkbox"><input type="checkbox" name="captcha"> {{t "Protect with CAPTCHA"}}</label>
+                  <p class="hint" id="captcha-missing" hidden>{{t "No CAPTCHA is set up. This form would refuse every submission."}}</p>
+                </div>
+              </div>
+            </form>
+            <h2 class="panel-title">{{t "Fields"}} <span id="field-count"></span></h2>
+            <form id="fields" autocomplete="off"></form>
+            <button type="button" class="settings-workspace-create" id="add"><span class="material-symbol" aria-hidden="true">add</span> {{t "Add field"}}</button>
+            <details class="definition">
+              <summary>{{t "Definition"}} (JSON)</summary>
+              <textarea id="json" aria-label="{{t "Definition"}}" spellcheck="false" rows="10"></textarea>
+              <div class="plugin-actions">
+                <button type="button" id="load">{{t "Load JSON"}}</button>
+                <button type="button" id="export">{{t "Download"}}</button>
+              </div>
+            </details>
+          </section>
+          <section class="stage" aria-label="{{t "Preview"}}">
+            <div class="stage-bar">
+              <h2>{{t "Preview"}}</h2>
+              <span class="hint" id="size"></span>
+              <div class="document-panel-modes" id="devices">
+                <button type="button" data-device="desktop" class="is-active" aria-pressed="true">{{t "Desktop"}}</button>
+                <button type="button" data-device="tablet" aria-pressed="false">{{t "Tablet"}}</button>
+                <button type="button" data-device="phone" aria-pressed="false">{{t "Phone"}}</button>
+              </div>
+            </div>
+            <p id="problem" class="plugin-notice is-error" role="alert" hidden></p>
+            <div class="sheet" id="sheet">
+              <div id="preview"></div>
+              <div class="studio-empty" id="empty">
+                <span class="material-symbol" aria-hidden="true">dynamic_form</span>
+                <p>{{t "Add the first field to see the form here."}}</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="studio-action-footer">
+    <div class="studio-action-info">
+      <button type="button" class="document-footer-reload" id="reload" aria-label="{{t "Reload"}}" title="{{t "Reload"}}"><span class="material-symbol" aria-hidden="true">refresh</span></button>
+      <strong id="name"></strong>
+      <span class="studio-pill" id="state" hidden></span>
+      <span class="studio-pill is-primary" id="unsaved" hidden>{{t "Unsaved"}}</span>
+    </div>
+    <div class="studio-toolbar-actions">
+      <button type="button" class="danger" id="discard">{{t "Discard"}}</button>
+      <button type="button" id="save" title="{{t "Save draft"}} (Ctrl+S)"><span class="material-symbol" aria-hidden="true">save</span> {{t "Save draft"}}</button>
+      <button type="button" id="publish" class="primary">{{t "Publish"}}</button>
+    </div>
+  </footer>
+</div>
+<dialog class="studio-dialog" id="captcha" aria-labelledby="captcha-title">
+  <form autocomplete="off">
+    <h2 id="captcha-title">CAPTCHA</h2>
+    <p class="hint">{{t "One provider for all forms of this installation. Switch it on in each form that needs it."}}</p>
+    <p class="plugin-notice is-info" id="captcha-fixed" hidden>{{t "The server configuration sets the CAPTCHA. It cannot be changed here."}}</p>
+    <p class="plugin-notice is-error" id="captcha-problem" role="alert" hidden></p>
+    <div class="studio-field"><label for="c-provider">{{t "Provider"}}</label>
+      <select id="c-provider" name="provider">
+        <option value="">{{t "No CAPTCHA"}}</option>
+        <option value="turnstile">Cloudflare Turnstile</option>
+        <option value="recaptcha-v3">Google reCAPTCHA v3 ({{t "invisible"}})</option>
+        <option value="recaptcha-v2">Google reCAPTCHA v2 ({{t "checkbox"}})</option>
+        <option value="hcaptcha">hCaptcha</option>
+      </select></div>
+    <div id="captcha-keys" class="plugin-stack">
+      <div class="studio-field"><label for="c-site">{{t "Site key"}}</label><input id="c-site" name="site_key" maxlength="200" spellcheck="false"></div>
+      <div class="studio-field"><label for="c-secret">{{t "Secret key"}}</label><input id="c-secret" name="secret" type="password" maxlength="300" autocomplete="new-password"><small id="secret-hint"></small></div>
+      <div class="studio-field" id="score"><label for="c-score">{{t "Lowest accepted score"}}</label><input id="c-score" name="min_score" type="number" min="0" max="1" step="0.1"><small>{{t "From 0 to 1. A higher score blocks more visitors."}}</small></div>
+      <p class="hint">{{t "The provider receives data of your visitors. Mention it in your privacy policy."}}</p>
+    </div>
+    <div class="plugin-actions">
+      <button type="button" id="captcha-close">{{t "Cancel"}}</button>
+      <button type="submit" class="primary" id="captcha-save">{{t "Save"}}</button>
+    </div>
+  </form>
+</dialog>
 <template id="row">
-  <fieldset>
-    <div class="tools">
-      <span class="material-symbol" draggable="true" aria-hidden="true">drag_indicator</span>
-      <select name="kind" aria-label="{{t "Type"}}"></select>
-      <button type="button" data-step="-1" aria-label="{{t "Move up"}}">↑</button>
-      <button type="button" data-step="1" aria-label="{{t "Move down"}}">↓</button>
-      <button type="button" data-remove aria-label="{{t "Remove"}}">×</button>
+  <fieldset class="item">
+    <div class="item-head">
+      <span class="material-symbol item-drag" draggable="true" aria-hidden="true">drag_indicator</span>
+      <button type="button" class="item-open" aria-expanded="false"><span class="material-symbol" data-icon aria-hidden="true"></span><span class="item-label"></span><small></small></button>
+      <button type="button" class="item-tool" data-step="-1" aria-label="{{t "Move up"}}" title="{{t "Move up"}}">↑</button>
+      <button type="button" class="item-tool" data-step="1" aria-label="{{t "Move down"}}" title="{{t "Move down"}}">↓</button>
+      <button type="button" class="item-tool" data-remove aria-label="{{t "Remove"}}" title="{{t "Remove"}}">×</button>
     </div>
-    <div class="pair">
-      <label>{{t "Label"}}<input name="label" required maxlength="80"></label>
-      <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
-    </div>
-    <label data-for="options">{{t "One option per line"}}<textarea name="options" rows="3"></textarea></label>
-    <label class="settings-check"><input type="checkbox" name="required"> {{t "Required"}}</label>
-    <details>
-      <summary>{{t "Help and rules"}}</summary>
+    <div class="item-body" hidden>
       <div class="pair">
+        <label>{{t "Label"}}<input name="label" required maxlength="80"></label>
+        <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
+      </div>
+      <label>{{t "Type"}}<select name="kind"></select></label>
+      <div class="widths" role="group" aria-label="{{t "Width"}}">
+        <span>{{t "Width"}}</span>
+        <div class="document-panel-modes">
+          <button type="button" data-width="3">1/4</button>
+          <button type="button" data-width="4">1/3</button>
+          <button type="button" data-width="6">1/2</button>
+          <button type="button" data-width="8">2/3</button>
+          <button type="button" data-width="9">3/4</button>
+          <button type="button" data-width="12">1/1</button>
+        </div>
+      </div>
+      <label data-for="options">{{t "One option per line"}}<textarea name="options" rows="3"></textarea></label>
+      <label class="checkbox"><input type="checkbox" name="required"> {{t "Required"}}</label>
+      <details>
+        <summary>{{t "Help and rules"}}</summary>
         <label>{{t "Help text"}}<input name="help" maxlength="250"></label>
         <label data-for="placeholder">{{t "Placeholder"}}<input name="placeholder" maxlength="120"></label>
-      </div>
-      <div class="pair" data-for="length">
-        <label>{{t "Minimum length"}}<input name="min_length" type="number" min="0" max="10000"></label>
-        <label>{{t "Maximum length"}}<input name="max_length" type="number" min="0" max="10000"></label>
-      </div>
-      <div class="pair" data-for="range">
-        <label>{{t "Smallest number"}}<input name="min" type="number" step="any"></label>
-        <label>{{t "Largest number"}}<input name="max" type="number" step="any"></label>
-      </div>
-      <div data-for="pattern">
-        <div class="pair">
-          <label>{{t "Format"}}<select name="preset"></select></label>
-          <label>{{t "Regular expression"}}<input name="pattern" maxlength="300" spellcheck="false"></label>
+        <div class="pair" data-for="length">
+          <label>{{t "Minimum length"}}<input name="min_length" type="number" min="0" max="10000"></label>
+          <label>{{t "Maximum length"}}<input name="max_length" type="number" min="0" max="10000"></label>
         </div>
-        <div class="pair" data-pattern>
-          <label>{{t "Message when it does not match"}}<input name="pattern_message" maxlength="120"></label>
-          <label>{{t "Try a value"}}<input name="sample"><output></output></label>
+        <div class="pair" data-for="range">
+          <label>{{t "Smallest number"}}<input name="min" type="number" step="any"></label>
+          <label>{{t "Largest number"}}<input name="max" type="number" step="any"></label>
         </div>
-      </div>
-      <div data-for="checks" class="checks"><span>{{t "Checks"}}</span></div>
-    </details>
+        <div class="group" data-for="pattern">
+          <div class="pair">
+            <label>{{t "Format"}}<select name="preset"></select></label>
+            <label>{{t "Regular expression"}}<input name="pattern" maxlength="300" spellcheck="false"></label>
+          </div>
+          <div class="group" data-pattern>
+            <label>{{t "Message when it does not match"}}<input name="pattern_message" maxlength="120"></label>
+            <label>{{t "Try a value"}}<input name="sample"><output></output></label>
+          </div>
+        </div>
+        <div data-for="checks" class="checks"><span>{{t "Checks"}}</span></div>
+      </details>
+    </div>
   </fieldset>
 </template>
 </body>

@@ -153,19 +153,20 @@ func (f *Forms) BindHost(host bundle.Host) { f.host = host }
 // content is what an object of the class stores.
 type content struct {
 	Title       string `json:"title"`
-	Target      string `json:"target"`
 	SubmitLabel string `json:"submit_label"`
-	Message     string `json:"message"`
 	Fields      string `json:"fields"`
+	delivery
 }
 
 func readContent(data map[string]any) content {
 	text := func(name string) string { value, _ := data[name].(string); return value }
-	return content{Title: text("title"), Target: text("target"), SubmitLabel: text("submit_label"), Message: text("message"), Fields: text("fields")}
+	return content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
 }
 
 func (c content) data() map[string]any {
-	return map[string]any{"title": c.Title, "target": c.Target, "submit_label": c.SubmitLabel, "message": c.Message, "fields": c.Fields}
+	data := c.delivery.data()
+	data["title"], data["submit_label"], data["fields"] = c.Title, c.SubmitLabel, c.Fields
+	return data
 }
 
 // Load returns the published form with its target. Use it for GET and POST:
@@ -200,8 +201,8 @@ func (f *Forms) build(saved content, info Info) (d *form.Definition, err error) 
 		return nil, err
 	}
 	target, ok := f.targets[saved.Target]
-	if !ok {
-		return nil, &Problem{Text: "Choose where submissions go."}
+	if !ok && (saved.Target != "" || !saved.delivers()) {
+		return nil, &Problem{Text: "Choose what happens with a submission."}
 	}
 	// A definition panics when a target adds a field that the editor
 	// already has. That must not take the page down.
@@ -210,14 +211,16 @@ func (f *Forms) build(saved content, info Info) (d *form.Definition, err error) 
 			d, err = nil, fmt.Errorf("forms: target %s: %v", target.Name, cause)
 		}
 	}()
-	if err := target.Configure(d, info); err != nil {
-		return nil, fmt.Errorf("forms: target %s: %w", target.Name, err)
+	if ok {
+		if err := target.Configure(d, info); err != nil {
+			return nil, fmt.Errorf("forms: target %s: %w", target.Name, err)
+		}
 	}
 	if saved.SubmitLabel != "" {
 		d.SubmitLabel(saved.SubmitLabel)
 	}
-	if saved.Message != "" {
-		d.Flash(saved.Message)
+	if err := f.deliver(d, saved.delivery, info); err != nil {
+		return nil, err
 	}
 	if err := d.Check(); err != nil {
 		return nil, fmt.Errorf("forms: target %s: %w", target.Name, err)

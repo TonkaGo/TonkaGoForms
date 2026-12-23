@@ -28,6 +28,9 @@ type fakeHost struct {
 	forbidden bool
 	folders   []string
 	published []int64
+	entries   []bundle.NewObject
+	captcha   bundle.CaptchaSettings
+	old       bool
 }
 
 func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
@@ -39,7 +42,7 @@ func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
 func (h *fakeHost) SystemAccess(string) bundle.Access { return bundle.Access{} }
 func (h *fakeHost) Classes(context.Context) ([]bundle.ClassInfo, error) {
 	if h.installed {
-		return []bundle.ClassInfo{{Key: ClassKey}}, nil
+		return []bundle.ClassInfo{{Key: ClassKey, ID: 1}, {Key: EntryClassKey, ID: 2}}, nil
 	}
 	return nil, nil
 }
@@ -98,6 +101,50 @@ func (h *fakeHost) InstallSchema(context.Context, bundle.Access, bundle.Schema) 
 		return bundle.ErrForbidden
 	}
 	h.installed = true
+	return nil
+}
+func (h *fakeHost) ClassDetail(_ context.Context, _ bundle.Access, id int64) (*bundle.ClassDetail, error) {
+	detail := &bundle.ClassDetail{ID: id}
+	var definition struct{ Fields []bundle.ClassField }
+	if err := json.Unmarshal(schema().Classes[id-1].Definition, &definition); err != nil {
+		return nil, err
+	}
+	if detail.Fields = definition.Fields; h.old {
+		detail.Fields = detail.Fields[:2]
+	}
+	return detail, nil
+}
+func (h *fakeHost) EachObject(context.Context, bundle.Access, bundle.ObjectQuery, func(bundle.Object) bool) error {
+	return nil
+}
+func (h *fakeHost) GetDocument(_ context.Context, _ bundle.Access, id int64) (*bundle.Document, error) {
+	switch id {
+	case 40:
+		return &bundle.Document{ID: id, Type: "email", Path: "/emails/contact"}, nil
+	case 41:
+		return &bundle.Document{ID: id, Type: "document", Path: "/en"}, nil
+	case 42:
+		return nil, bundle.ErrForbidden
+	}
+	return nil, nil
+}
+func (h *fakeHost) CreateObject(_ context.Context, _ bundle.Access, object bundle.NewObject) (bundle.CreatedObject, error) {
+	h.entries = append(h.entries, object)
+	return bundle.CreatedObject{ID: 1}, nil
+}
+func (h *fakeHost) Captcha(context.Context, bundle.Access) (bundle.CaptchaSettings, error) {
+	saved := h.captcha
+	saved.Secret = ""
+	return saved, nil
+}
+func (h *fakeHost) SaveCaptcha(_ context.Context, _ bundle.Access, next bundle.CaptchaSettings) error {
+	if h.forbidden {
+		return bundle.ErrForbidden
+	}
+	if next.Secret == "wrong" {
+		return &bundle.CaptchaError{Field: "secret"}
+	}
+	h.captcha, h.captcha.SecretSet = next, next.Secret != ""
 	return nil
 }
 func (h *fakeHost) RemoveSchema(context.Context, bundle.Access, bundle.Schema) error { return nil }
@@ -313,8 +360,8 @@ func TestAPI(t *testing.T) {
 
 func TestBrick(t *testing.T) {
 	f, host := testForms(t)
-	host.objects[5] = &bundle.ObjectState{Object: bundle.Object{ID: 5, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Target: "contact", Fields: oneField}.data()}}
-	host.objects[6] = &bundle.ObjectState{Object: bundle.Object{ID: 6, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Target: "contact", Fields: "{"}.data()}}
+	host.objects[5] = &bundle.ObjectState{Object: bundle.Object{ID: 5, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: oneField, delivery: delivery{Target: "contact"}}.data()}}
+	host.objects[6] = &bundle.ObjectState{Object: bundle.Object{ID: 6, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: "{", delivery: delivery{Target: "contact"}}.data()}}
 	brick := f.Brick("form")
 	for _, tc := range []struct {
 		value any
@@ -348,7 +395,8 @@ func TestTexts(t *testing.T) {
 	for name, patterns := range map[string][]string{
 		"admin/builder.html": {`\{\{t "([^"]+)"\}\}`},
 		"admin/builder.js":   {`\bt\("([^"]+)"\)`, `\? "([A-Z][^"]+)"`, `: "([A-Z][a-z][^"]*)"`, `\["([A-Z][^"]+)"`, `", "([A-Z][^"]+\.)"\]`},
-		"admin.go":           {`Text: "([^"]+)"`, `refuse\([^,]+, "([^"]+)"\)`},
+		"admin.go":           {`Text: "([^"]+)"`, `Text +=\s"([^"]+)"`, `refuse\([^,]+, "([^"]+)"\)`},
+		"delivery.go":        {`Text: "([^"]+)"`},
 		"definition.go":      {`Text: "([^"]+)"`, `return "([A-Z][^"]+)"`, `return nil, "([A-Z][^"]+)"`, `unfit = "([^"]+)"`},
 		"forms.go":           {`&Problem\{Text: "([^"]+)"`},
 		"bundle.go":          {`Label: "([^"]+)"`},

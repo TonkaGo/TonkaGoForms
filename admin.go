@@ -99,9 +99,11 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	installed := slices.ContainsFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == ClassKey })
+	installed := f.complete(r, access, classes)
+	// Forms of an older version are listed before the update too.
+	exists := slices.ContainsFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == ClassKey })
 	saved := []entry{}
-	for page := 1; installed; page++ {
+	for page := 1; exists; page++ {
 		list, err := f.host.ListObjects(r.Context(), access, bundle.ObjectFilter{ClassKey: ClassKey, Page: page, PerPage: 100})
 		if errors.Is(err, bundle.ErrForbidden) {
 			break
@@ -128,9 +130,95 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	}
 	return map[string]any{
 		"installed": installed, "forms": saved,
-		"types": translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
+		"captcha": f.captcha(r, access),
+		"types":   translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
 	}, nil
 }
+
+// complete tells whether the object classes have all fields of this version.
+func (f *Forms) complete(r *http.Request, access bundle.Access, classes []bundle.ClassInfo) bool {
+	host, ok := f.host.(bundle.ObjectQueryHost)
+	for _, wanted := range schema().Classes {
+		i := slices.IndexFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == wanted.Key })
+		if i < 0 {
+			return false
+		}
+		if !ok {
+			continue
+		}
+		detail, err := host.ClassDetail(r.Context(), access, classes[i].ID)
+		if err != nil || detail == nil {
+			continue // the user may not see the class, saving explains it
+		}
+		var definition struct {
+			Fields []struct{ Name string }
+		}
+		_ = json.Unmarshal(wanted.Definition, &definition) // constant
+		for _, field := range definition.Fields {
+			if !slices.ContainsFunc(detail.Fields, func(c bundle.ClassField) bool { return c.Name == field.Name }) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+type captchaView struct {
+	Provider  string  `json:"provider"`
+	SiteKey   string  `json:"site_key"`
+	Secret    string  `json:"secret,omitempty"`
+	SecretSet bool    `json:"secret_set"`
+	MinScore  float64 `json:"min_score"`
+	Fixed     bool    `json:"fixed"`
+	// Editable tells that the user may change it.
+	Editable bool `json:"editable"`
+}
+
+// captcha is the CAPTCHA of the website without its secret key, nil when the
+// core cannot tell.
+func (f *Forms) captcha(r *http.Request, access bundle.Access) *captchaView {
+	host, ok := f.host.(bundle.CaptchaHost)
+	if !ok {
+		return nil
+	}
+	saved, err := host.Captcha(r.Context(), access)
+	if err != nil {
+		slog.WarnContext(r.Context(), "captcha setting not readable", "error", err)
+		return nil
+	}
+	return &captchaView{Provider: saved.Provider, SiteKey: saved.SiteKey, SecretSet: saved.SecretSet, MinScore: saved.MinScore, Fixed: saved.Fixed, Editable: access.Has("settings.manage")}
+}
+
+// saveCaptcha needs the right to change system settings, the host checks it.
+func (f *Forms) saveCaptcha(r *http.Request, access bundle.Access) (any, error) {
+	var input captchaView
+	if err := readJSON(r, &input); err != nil {
+		return nil, err
+	}
+	host, ok := f.host.(bundle.CaptchaHost)
+	if !ok {
+		return nil, errors.New("forms: the core version is too old")
+	}
+	err := host.SaveCaptcha(r.Context(), access, bundle.CaptchaSettings{Provider: input.Provider, SiteKey: input.SiteKey, Secret: input.Secret, MinScore: input.MinScore})
+	var invalid *bundle.CaptchaError
+	switch {
+	case errors.As(err, &invalid):
+		text := map[string]string{"site_key": captchaSiteKeyText, "secret": captchaSecretText, "min_score": captchaScoreText}[invalid.Field]
+		return nil, refuse(http.StatusUnprocessableEntity, cmp.Or(text, captchaProviderText))
+	case errors.Is(err, bundle.ErrConflict):
+		return nil, refuse(http.StatusConflict, "The server configuration sets the CAPTCHA. It cannot be changed here.")
+	case err != nil:
+		return nil, err
+	}
+	return f.captcha(r, access), nil
+}
+
+const (
+	captchaProviderText = "Choose a CAPTCHA provider."
+	captchaSiteKeyText  = "The site key is not valid."
+	captchaSecretText   = "Enter the secret key of this provider. The current one is missing or was not accepted."
+	captchaScoreText    = "The score is a number from 0 to 1."
+)
 
 // document is a form as the builder edits it. Base is the state it started
 // from, so that nobody overwrites the work of others.
@@ -138,17 +226,20 @@ type document struct {
 	ID          int64           `json:"id"`
 	Key         string          `json:"key"`
 	Title       string          `json:"title"`
-	Target      string          `json:"target"`
 	SubmitLabel string          `json:"submit_label"`
-	Message     string          `json:"message"`
 	Fields      json.RawMessage `json:"fields"`
-	Base        string          `json:"base"`
-	Published   bool            `json:"published"`
-	Publish     bool            `json:"publish,omitempty"`
+	delivery
+	Base      string `json:"base"`
+	Published bool   `json:"published"`
+	Publish   bool   `json:"publish,omitempty"`
+	// MailPath names the e-mail document for the editor.
+	MailPath string `json:"mail_path,omitempty"`
 }
 
 func (d document) content() content {
-	return content{Title: strings.TrimSpace(d.Title), Target: d.Target, SubmitLabel: strings.TrimSpace(d.SubmitLabel), Message: strings.TrimSpace(d.Message), Fields: string(d.Fields)}
+	steps := d.delivery
+	steps.Message, steps.Redirect, steps.MailTo = strings.TrimSpace(steps.Message), strings.TrimSpace(steps.Redirect), strings.TrimSpace(steps.MailTo)
+	return content{Title: strings.TrimSpace(d.Title), SubmitLabel: strings.TrimSpace(d.SubmitLabel), Fields: string(d.Fields), delivery: steps}
 }
 
 func (c content) fingerprint() string {
@@ -183,12 +274,17 @@ func (f *Forms) open(r *http.Request, access bundle.Access) (any, error) {
 		return nil, err
 	}
 	saved := readContent(state.Data)
+	mailPath := ""
+	if saved.Mail > 0 {
+		if page, err := f.host.GetDocument(r.Context(), access, saved.Mail); err == nil && page != nil {
+			mailPath = page.Path
+		}
+	}
 	fields := json.RawMessage(saved.Fields)
 	if !json.Valid(fields) {
 		fields = json.RawMessage("[]")
 	}
-	return document{ID: id, Key: state.Key, Title: saved.Title, Target: saved.Target, SubmitLabel: saved.SubmitLabel,
-		Message: saved.Message, Fields: fields, Base: saved.fingerprint(), Published: state.Published}, nil
+	return document{ID: id, Key: state.Key, MailPath: mailPath, Title: saved.Title, SubmitLabel: saved.SubmitLabel, delivery: saved.delivery, Fields: fields, Base: saved.fingerprint(), Published: state.Published}, nil
 }
 
 // check validates the form and returns the preview as visitors will see it.
@@ -234,13 +330,23 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 		return nil, err
 	}
 	next := input.content()
-	if next.Title == "" || len(next.Title) > 200 || len(next.SubmitLabel) > 100 || len(next.Message) > 500 {
+	if next.Title == "" || len(next.Title) > 200 || len(next.SubmitLabel) > 100 || len(next.Message) > 500 || len(next.Redirect) > 300 || len(next.MailTo) > 1000 {
 		return nil, refuse(http.StatusUnprocessableEntity, "Enter a title and keep the texts short.")
 	}
 	if _, err := f.Definition("draft", next.Fields); err != nil {
 		return nil, err
 	}
-	if next.Target != "" || input.Publish {
+	if next.Mail != 0 {
+		// Editors use only an e-mail document they may see themselves.
+		page, err := f.host.GetDocument(r.Context(), access, next.Mail)
+		if err != nil && !errors.Is(err, bundle.ErrNotFound) && !errors.Is(err, bundle.ErrForbidden) {
+			return nil, err
+		}
+		if err != nil || page == nil || page.Type != "email" {
+			return nil, refuse(http.StatusUnprocessableEntity, "Choose an e-mail document.")
+		}
+	}
+	if next.Target != "" || next.delivers() || input.Publish {
 		if _, err := f.build(next, Info{ID: input.ID, Key: input.Key, Title: next.Title}); err != nil {
 			var problem *Problem
 			if errors.As(err, &problem) {
@@ -316,7 +422,19 @@ func schema() bundle.Schema {
 			{"name":"target","type":"input","title":"Destination","tooltip":"Edit this form in the form builder."},
 			{"name":"submit_label","type":"input","title":"Button text"},
 			{"name":"message","type":"input","title":"Message after sending"},
+			{"name":"redirect","type":"input","title":"Page after sending"},
+			{"name":"entries","type":"checkbox","title":"Save submissions"},
+			{"name":"mail","type":"number","title":"E-mail document (ID)"},
+			{"name":"mail_to","type":"input","title":"Recipients"},
+			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
 			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"}
+		]}`),
+	}, {
+		Key: EntryClassKey, Name: "FormEntry", GroupName: "Forms", Icon: "inbox",
+		Definition: json.RawMessage(`{"fields":[
+			{"name":"form","type":"input","title":"Form"},
+			{"name":"summary","type":"textarea","title":"Submission"},
+			{"name":"values","type":"textarea","title":"Values (JSON)"}
 		]}`),
 	}}}
 }

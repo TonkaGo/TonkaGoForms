@@ -14,20 +14,21 @@ project and change as you like.
    tonkago.WithBrickController("form", builder.Brick("form")),
    ```
 
-4. Rebuild and restart. Add the brick to a page and choose a published form in its settings.
+4. Rebuild and restart. Add the brick to a page and choose a published form in its settings. The list shows the titles of all forms you may view.
 
 The controller shows the form, checks submissions and hands them to the
-[destination](project.md#destinations). Several forms on one page work side by side.
+[steps after sending](usage.md#after-sending). Several forms on one page work side by side.
 
 ## Change the layout
 
-`render.html` prints the whole form with `{{ .Form.Render }}`. For your own
-layout, place the parts:
+`render.html` prints the whole form with `{{ .Form.Render }}`, including the
+widths that editors choose. `form.css` limits the form to 40rem. Change colors
+and spacing there. For a layout that the builder cannot do, place the parts:
 
 ```html
 {{ if not .Action.Unavailable }}
 {{ .Form.Start }}
-  <div class="two-columns">
+  <div class="contact-details">
     {{ .Form.Field "name" }}
     {{ .Form.Field "email" }}
   </div>

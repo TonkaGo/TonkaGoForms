@@ -1,7 +1,6 @@
 package forms
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,6 +36,26 @@ type field struct {
 	Pattern        string    `json:"pattern"`
 	PatternMessage string    `json:"pattern_message"`
 	Checks         []string  `json:"checks"`
+	// Width counts columns of 12, 0 is the whole row.
+	Width int `json:"width"`
+}
+
+// layout is a field list with settings for the whole form. A plain list of
+// fields is valid too.
+type layout struct {
+	Stack  form.Stack `json:"stack"`
+	Fields []field    `json:"fields"`
+}
+
+func readLayout(source string) (layout, bool) {
+	var out layout
+	target := any(&out)
+	if strings.HasPrefix(strings.TrimSpace(source), "[") {
+		target = &out.Fields
+	}
+	decoder := json.NewDecoder(strings.NewReader(source))
+	decoder.DisallowUnknownFields()
+	return out, decoder.Decode(target) == nil && decoder.Decode(new(any)) == io.EOF
 }
 
 // Problem is a mistake in a field list that the editor can correct. Text is
@@ -58,6 +77,9 @@ var (
 	formName  = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
 	fieldName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,63}$`)
 
+	widths = []int{0, 3, 4, 6, 8, 9, 12}
+	stacks = []form.Stack{"", form.StackSmall, form.StackMedium, form.StackLarge}
+
 	textKinds   = []form.Kind{form.KindText, form.KindEmail, form.KindTel, form.KindURL, form.KindTextarea}
 	choiceKinds = []form.Kind{form.KindSelect, form.KindRadio, form.KindCheckboxes}
 )
@@ -78,16 +100,15 @@ func (f *Forms) Definition(name, source string) (*form.Definition, error) {
 	if len(source) > maxSource {
 		return nil, &Problem{Text: "The form is too large."}
 	}
-	decoder := json.NewDecoder(bytes.NewBufferString(source))
-	decoder.DisallowUnknownFields()
-	var fields []field
-	if decoder.Decode(&fields) != nil || decoder.Decode(new(any)) != io.EOF {
+	saved, ok := readLayout(source)
+	if !ok || !slices.Contains(stacks, saved.Stack) {
 		return nil, &Problem{Text: "The definition is not a valid field list."}
 	}
+	fields := saved.Fields
 	if len(fields) == 0 || len(fields) > maxFields {
 		return nil, &Problem{Text: "A form needs 1 to 64 fields."}
 	}
-	d := form.New(name)
+	d := form.New(name).StackBelow(saved.Stack)
 	for i, entry := range fields {
 		if text := f.add(d, entry); text != "" {
 			return nil, &Problem{Field: i + 1, Text: text}
@@ -113,7 +134,10 @@ func (f *Forms) add(d *form.Definition, entry field) string {
 	if len(entry.Help) > 500 || len(entry.Placeholder) > 250 || len(entry.PatternMessage) > 250 {
 		return "A text is too long."
 	}
-	options := []form.FieldOption{form.Label(entry.Label), form.Help(entry.Help), form.Placeholder(entry.Placeholder)}
+	if !slices.Contains(widths, entry.Width) {
+		return "Choose one of the offered widths."
+	}
+	options := []form.FieldOption{form.Width(entry.Width), form.Label(entry.Label), form.Help(entry.Help), form.Placeholder(entry.Placeholder)}
 	if entry.Required {
 		options = append(options, form.Required())
 	}
