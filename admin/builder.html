@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="{{or . "en"}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{t "Form builder"}}</title>
+  <link rel="stylesheet" href="/admin/plugin-ui.css">
+  <link rel="stylesheet" href="/admin/plugins/forms/builder.css">
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+  <script defer src="/admin/plugins/forms/builder.js"></script>
+</head>
+<body class="plugin-page">
+<header class="page-head">
+  <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">dynamic_form</span></span>
+  <h1 class="page-head-title">{{t "Form builder"}}</h1>
+</header>
+<main class="studio-page">
+  <div class="builder">
+    <section class="studio-card">
+      <header><h2>{{t "Fields"}}</h2><button type="button" id="add">{{t "Add field"}}</button></header>
+      <form id="fields" autocomplete="off"></form>
+    </section>
+    <aside class="studio-card">
+      <header><h2>{{t "Preview"}}</h2></header>
+      <div id="preview"></div>
+      <label>{{t "Definition"}}<textarea id="json" spellcheck="false" rows="6"></textarea></label>
+      <div class="tools">
+        <button type="button" id="load">{{t "Load JSON"}}</button>
+        <button type="button" id="export">{{t "Download"}}</button>
+      </div>
+      <p role="alert" hidden>{{t "Check field names and options"}}</p>
+    </aside>
+  </div>
+</main>
+<template id="row">
+  <fieldset>
+    <div class="tools">
+      <span class="material-symbol" draggable="true" aria-hidden="true">drag_indicator</span>
+      <select aria-label="{{t "Type"}}"></select>
+      <button type="button" data-step="-1" aria-label="{{t "Move up"}}">↑</button>
+      <button type="button" data-step="1" aria-label="{{t "Move down"}}">↓</button>
+      <button type="button" data-remove aria-label="{{t "Remove"}}">×</button>
+    </div>
+    <div class="pair">
+      <label>{{t "Key"}}<input name="key" required pattern="[a-zA-Z][a-zA-Z0-9_]{0,63}"></label>
+      <label>{{t "Label"}}<input name="label" required maxlength="80"></label>
+    </div>
+    <label hidden>{{t "One option per line"}}<textarea name="choices" rows="3"></textarea></label>
+    <label class="settings-check"><input type="checkbox" name="required"> {{t "Required"}}</label>
+  </fieldset>
+</template>
+</body>
+</html>

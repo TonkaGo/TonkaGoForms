@@ -1,0 +1,15 @@
+.builder { display:grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap:1rem; align-items:start; }
+.builder aside { position:sticky; top:1rem; }
+.builder header,.tools,.pair { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.builder header { justify-content:space-between; }
+.builder h2 { font-size:1.05rem; margin:0; }
+.builder fieldset { min-width:0; border:1px solid var(--tonkago-color-border); border-radius:.5rem; margin:.75rem 0; padding:.8rem; }
+.builder label:not([hidden],.settings-check) { display:grid; gap:.25rem; flex:1; min-width:7rem; }
+.builder label,.builder fieldset .tools { margin-bottom:.5rem; }
+.builder input:not([type=checkbox],[type=radio]),.builder textarea,.builder select { min-width:0; width:100%; box-sizing:border-box; }
+.builder .tools select { flex:1; }
+.builder [draggable] { cursor:grab; }
+.builder fieldset.target { box-shadow:inset 0 3px var(--tonkago-color-primary); }
+.builder #json { font: .78rem/1.5 monospace; }
+.builder [role=alert] { color:var(--tonkago-color-danger); }
+@media(max-width:800px){.builder{grid-template-columns:minmax(0,1fr)}.builder aside{position:static}}
