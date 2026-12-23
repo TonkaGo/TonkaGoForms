@@ -1,6 +1,6 @@
 /* The page itself comes from the settings workspace of the Studio. */
 body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
-.settings-workspace > .page-head { position: relative; }
+.settings-workspace > .page-bar { position: relative; }
 .settings-workspace-list input[type=search] { width: 100%; box-sizing: border-box; }
 .settings-workspace-content > .plugin-notice { flex: none; }
 #setup { margin-bottom: var(--tonkago-space-4); }

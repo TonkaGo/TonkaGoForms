@@ -11,11 +11,12 @@
 </head>
 <body class="plugin-page">
 <div class="settings-workspace">
-  <header class="page-head">
-    <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">dynamic_form</span></span>
-    <h1 class="page-head-title">{{t "Form builder"}}</h1>
-    <span class="page-head-meta" id="count"></span>
-    <div class="page-head-actions"><button type="button" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> CAPTCHA</button></div>
+  <header class="page-bar">
+    <h1 class="sr-only">{{t "Form builder"}}</h1>
+    <div class="document-subnav">
+      <span class="document-subnav-item document-subnav-item-active"><span class="material-symbol" aria-hidden="true">dynamic_form</span><span class="document-subnav-label">{{t "Form builder"}}</span> <span id="count"></span></span>
+    </div>
+    <div class="page-bar-actions"><button type="button" class="is-small" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> CAPTCHA</button></div>
   </header>
   <main class="settings-workspace-main">
     <aside class="settings-workspace-list">
