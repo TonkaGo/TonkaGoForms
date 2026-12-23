@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{or . "en"}}">
+<html lang="{{or .Language "en"}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/admin/plugin-ui.css">
   <link rel="stylesheet" href="/admin/plugins/forms/builder.css">
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+  <script type="application/json" id="texts">{{.Texts}}</script>
   <script defer src="/admin/plugins/forms/builder.js"></script>
 </head>
 <body class="plugin-page">
@@ -14,21 +15,50 @@
   <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">dynamic_form</span></span>
   <h1 class="page-head-title">{{t "Form builder"}}</h1>
 </header>
-<main class="studio-page">
-  <div class="builder">
+<main class="studio-page builder">
+  <p id="notice" class="plugin-notice" role="status" hidden></p>
+  <section class="studio-card" id="setup" hidden>
+    <h2>{{t "Save forms in the CMS"}}</h2>
+    <p>{{t "The object class for forms is missing. Install it once. Until then you can download a definition."}}</p>
+    <button type="button" id="install">{{t "Install"}}</button>
+  </section>
+  <form class="studio-card" id="settings" autocomplete="off">
+    <header>
+      <label>{{t "Form"}}<select id="forms"></select></label>
+      <div class="tools">
+        <span id="state"></span>
+        <button type="button" id="save">{{t "Save draft"}}</button>
+        <button type="button" id="publish" class="primary">{{t "Publish"}}</button>
+      </div>
+    </header>
+    <div class="pair">
+      <label>{{t "Title"}}<input name="title" maxlength="120" required></label>
+      <label>{{t "Key"}}<input name="key" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*"></label>
+      <label>{{t "Destination"}}<select name="target"></select></label>
+    </div>
+    <div class="pair">
+      <label>{{t "Button text"}}<input name="submit_label" maxlength="50"></label>
+      <label>{{t "Message after sending"}}<input name="message" maxlength="250"></label>
+    </div>
+    <p id="no-target" hidden>{{t "Your project has not set up a destination yet. You can save drafts, but not publish."}}</p>
+  </form>
+  <div class="columns">
     <section class="studio-card">
       <header><h2>{{t "Fields"}}</h2><button type="button" id="add">{{t "Add field"}}</button></header>
       <form id="fields" autocomplete="off"></form>
     </section>
     <aside class="studio-card">
       <header><h2>{{t "Preview"}}</h2></header>
+      <p id="problem" role="alert" hidden></p>
       <div id="preview"></div>
-      <label>{{t "Definition"}}<textarea id="json" spellcheck="false" rows="6"></textarea></label>
-      <div class="tools">
-        <button type="button" id="load">{{t "Load JSON"}}</button>
-        <button type="button" id="export">{{t "Download"}}</button>
-      </div>
-      <p role="alert" hidden>{{t "Check field names and options"}}</p>
+      <details>
+        <summary>{{t "Definition"}} (JSON)</summary>
+        <textarea id="json" aria-label="{{t "Definition"}}" spellcheck="false" rows="8"></textarea>
+        <div class="tools">
+          <button type="button" id="load">{{t "Load JSON"}}</button>
+          <button type="button" id="export">{{t "Download"}}</button>
+        </div>
+      </details>
     </aside>
   </div>
 </main>
@@ -36,17 +66,43 @@
   <fieldset>
     <div class="tools">
       <span class="material-symbol" draggable="true" aria-hidden="true">drag_indicator</span>
-      <select aria-label="{{t "Type"}}"></select>
+      <select name="kind" aria-label="{{t "Type"}}"></select>
       <button type="button" data-step="-1" aria-label="{{t "Move up"}}">↑</button>
       <button type="button" data-step="1" aria-label="{{t "Move down"}}">↓</button>
       <button type="button" data-remove aria-label="{{t "Remove"}}">×</button>
     </div>
     <div class="pair">
-      <label>{{t "Key"}}<input name="key" required pattern="[a-zA-Z][a-zA-Z0-9_]{0,63}"></label>
       <label>{{t "Label"}}<input name="label" required maxlength="80"></label>
+      <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
     </div>
-    <label hidden>{{t "One option per line"}}<textarea name="choices" rows="3"></textarea></label>
+    <label data-for="options">{{t "One option per line"}}<textarea name="options" rows="3"></textarea></label>
     <label class="settings-check"><input type="checkbox" name="required"> {{t "Required"}}</label>
+    <details>
+      <summary>{{t "Help and rules"}}</summary>
+      <div class="pair">
+        <label>{{t "Help text"}}<input name="help" maxlength="250"></label>
+        <label data-for="placeholder">{{t "Placeholder"}}<input name="placeholder" maxlength="120"></label>
+      </div>
+      <div class="pair" data-for="length">
+        <label>{{t "Minimum length"}}<input name="min_length" type="number" min="0" max="10000"></label>
+        <label>{{t "Maximum length"}}<input name="max_length" type="number" min="0" max="10000"></label>
+      </div>
+      <div class="pair" data-for="range">
+        <label>{{t "Smallest number"}}<input name="min" type="number" step="any"></label>
+        <label>{{t "Largest number"}}<input name="max" type="number" step="any"></label>
+      </div>
+      <div data-for="pattern">
+        <div class="pair">
+          <label>{{t "Format"}}<select name="preset"></select></label>
+          <label>{{t "Regular expression"}}<input name="pattern" maxlength="300" spellcheck="false"></label>
+        </div>
+        <div class="pair" data-pattern>
+          <label>{{t "Message when it does not match"}}<input name="pattern_message" maxlength="120"></label>
+          <label>{{t "Try a value"}}<input name="sample"><output></output></label>
+        </div>
+      </div>
+      <div data-for="checks" class="checks"><span>{{t "Checks"}}</span></div>
+    </details>
   </fieldset>
 </template>
 </body>

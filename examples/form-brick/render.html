@@ -1,0 +1,5 @@
+<section class="form-brick">
+  <h2>{{ .Doc.Editable.Input "heading" }}</h2>
+  {{ .Form.Render }}
+  {{ if and .Form.Preview .Action.Unavailable }}<p class="form-brick-hint">Choose a published form in the settings of this brick.</p>{{ end }}
+</section>

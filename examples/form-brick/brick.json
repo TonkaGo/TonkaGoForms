@@ -1,0 +1,40 @@
+{
+  "key": "form",
+  "label": "Form",
+  "icon": "dynamic_form",
+  "category": "form",
+  "description": "Shows a form from the form builder.",
+  "fields": [
+    { "name": "heading", "type": "input", "label": "Heading" }
+  ],
+  "settings": [
+    { "name": "form", "type": "element", "label": "Form", "allowed": ["object"], "allowed_object_types": ["object"], "allowed_classes": ["form_definition"] }
+  ],
+  "css": ["form.css"],
+  "translations": {
+    "de": {
+      "label": "Formular",
+      "description": "Zeigt ein Formular aus dem Formulargenerator.",
+      "fields.heading.label": "Überschrift",
+      "settings.form.label": "Formular"
+    },
+    "fr": {
+      "label": "Formulaire",
+      "description": "Affiche un formulaire du créateur de formulaires.",
+      "fields.heading.label": "Titre",
+      "settings.form.label": "Formulaire"
+    },
+    "it": {
+      "label": "Modulo",
+      "description": "Mostra un modulo del generatore di moduli.",
+      "fields.heading.label": "Titolo",
+      "settings.form.label": "Modulo"
+    },
+    "es": {
+      "label": "Formulario",
+      "description": "Muestra un formulario del creador de formularios.",
+      "fields.heading.label": "Título",
+      "settings.form.label": "Formulario"
+    }
+  }
+}

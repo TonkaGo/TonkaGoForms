@@ -1,64 +1,58 @@
 # Build a form in Studio
 
-1. Open **Communication → Form builder** in Studio. Select **Add field**. Set a stable key and a human-readable label.
-2. Choose text, email, phone, URL, number, date, time, local date-time, textarea, checkbox, select, radio or checkboxes. Enter one option per line for a list.
-3. Mark required fields and use the drag handle or arrow buttons to change their order.
-4. Download the definition or copy it from the JSON field before leaving the page. Paste a saved definition and choose **Load JSON** to continue editing. The preview is disabled and never submits.
-5. Place the JSON in a text property named `booking_fields` on the intended page. Check inheritance, site and language before publishing. Assign the template registered below. An editor needs the normal document rights to save that property.
+The form builder is in the menu under **Communication**. You need the right
+**Manage forms** and rights on the objects in the folder `/forms`. Your
+developer sets up the [destinations](project.md) first.
 
-## Project integration
+![Form builder with a tour feedback form, rules and preview](images/form-builder.png)
 
-The project controls what happens on submission. This example is a sandbox.
-It validates the submission and displays a notice without storing or sending data.
+## Create a form
 
-```go
-import (
-    "github.com/TonkaGo/TonkaGoCore"
-    "github.com/TonkaGo/TonkaGoCore/site"
-    "github.com/TonkaGo/TonkaGoCore/site/form"
-    forms "github.com/TonkaGo/TonkaGoForms"
-)
+1. Open **Form builder**. On the first visit, choose **Install**. This creates the object class for forms and needs the right to manage classes.
+2. Enter a title. The key follows from it and stays the same after the first save.
+3. Choose a **Destination**. It decides what happens with a submission. You cannot see or change the recipients here.
+4. Select **Add field**, choose the type and enter a label. The key names the value in mails and objects.
+5. Change the order with the drag handle or the arrows.
+6. **Save draft** keeps your work private. **Publish** makes this version visible to visitors.
 
-func bookingPage() (tonkago.RunOption, error) {
-    page, err := forms.Page("default", "site/documents/booking.html",
-        "booking", "booking_fields",
-        func(siteKey string, doc site.DocumentInfo, d *form.Definition) error {
-            d.Flash("Demo only. Nothing was sent.")
-            return nil
-        })
-    if err != nil {
-        return nil, err
-    }
-    return tonkago.WithControllers([]site.Registration{page}), nil
-}
-```
+The preview comes from the server. It shows the form as visitors get it and
+explains mistakes with the number of the field.
 
-Include the returned option alongside the bundle in the application's
-`tonkago.Run` options. Use the project's layout and render the form in
-`site/documents/booking.html`.
+## Rules
 
-```html
-{{ define "content" }}
-  {{ .Form.Render }}
-{{ end }}
-```
+Open **Help and rules** below a field.
 
-For a custom controller, call `forms.Definition("booking", source)` for GET
-and POST. Pass the result to `c.Form` and `c.Handle` respectively. Use the
-same trusted project settings in both actions. The source must come from
-the document or approved configuration. Never use the submitted payload
-as a definition.
+| Rule | Field types |
+|---|---|
+| Minimum and maximum length | Text, multi-line text, email, phone, web address |
+| Smallest and largest number | Number |
+| Format and regular expression | Like length |
+| Checks from your project | All except checkboxes |
 
-## Boundaries
+Choose a ready format such as **Swiss postcode**, or enter your own regular
+expression. It must match the whole value. Enter your own message and
+test the expression with **Try a value**. The server uses
+[RE2](https://github.com/google/re2/wiki/Syntax), which has no lookahead and
+always answers fast. An invalid expression cannot be saved.
 
-An empty or invalid definition makes the page answer with an error. Open the
-page after you publish it. Forms work only on a domain that is entered for the website.
+Visitors see the message while they fill in the form. The server checks every
+rule again.
 
-A definition can contain up to 64 fields and 64 KiB. Keys start with a
-letter, followed by letters, digits or underscores. Use distinct keys.
-Do not collect sensitive information in a test form. Labels and choices
-are text. The project must explicitly configure deliveries, object writes,
-file storage and any provider credentials. Restrict the fields sent to
-each destination. Use native Core validation, CAPTCHA and flow APIs
-where the project needs additional rules. Time inputs preserve local
-minutes. Treat the site time zone explicitly.
+## Show the form on a page
+
+If your project uses the [form brick](brick.md), add the brick **Form** to a
+page and choose the form in its settings. Publish the form first.
+
+![Public page with the form, a star rating and a message](images/form-page.png)
+
+## Work with saved forms
+
+Forms are normal objects. In the object tree under `/forms` you find versions,
+rights and the option to unpublish. The builder never deletes a form.
+
+- If someone else saved the form in the meantime, the builder does not overwrite it. Open the form again.
+- An unpublished form disappears from its pages. The rest of the page stays.
+- **Definition (JSON)** lets you copy fields into another form or project.
+
+A form has 1 to 64 fields. Do not ask for sensitive information that you do
+not need.

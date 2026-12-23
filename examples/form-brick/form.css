@@ -1,0 +1,10 @@
+.form-brick { max-width: 40rem; margin: 2rem 0; }
+.form-brick-hint { padding: 1rem; border: 1px dashed currentColor; }
+
+/* Star rating of the example field type. */
+.stars { display: inline-flex; }
+.stars label { position: relative; cursor: pointer; padding: 0 .1em; font-size: 2rem; line-height: 1.2; color: #8a8f98; }
+.stars input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.stars-number { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.stars label:has(input:checked), .stars label:has(~ label input:checked) { color: #b45309; }
+.stars label:has(input:focus-visible) { outline: 2px solid currentColor; border-radius: .2em; }

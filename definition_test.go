@@ -30,15 +30,15 @@ func TestDefinition(t *testing.T) {
 	}
 }
 func TestBuilder(t *testing.T) {
-	b := builder{}
+	b := Bundle()
 	nav := b.Manifest().Navigation
 	if len(nav) != 1 || !nav[0].Sidebar || nav[0].Group != "communication" || nav[0].Permission != "forms.manage" || nav[0].Route != "/admin/plugins/forms" {
 		t.Fatalf("unexpected form builder navigation: %+v", nav)
 	}
-	if b.Manifest().Permissions[0] != "forms.manage" || len(b.Labels()) != 4 {
+	if b.Manifest().Permissions[0] != "forms.manage" || len(b.(*Forms).Labels()) != 4 {
 		t.Fatal("manifest or labels")
 	}
-	for _, route := range b.Manifest().Routes {
+	for _, route := range b.Manifest().Routes[:3] {
 		w := httptest.NewRecorder()
 		b.AdminHandler().ServeHTTP(w, httptest.NewRequest("GET", route.Path, nil))
 		if w.Code != 200 || w.Body.Len() < 150 {

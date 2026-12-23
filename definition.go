@@ -1,4 +1,3 @@
-// Package forms converts editor field lists to native TonkaGo forms.
 package forms
 
 import (
@@ -8,95 +7,249 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
+const (
+	maxSource  = 64 << 10
+	maxFields  = 64
+	maxOptions = 100
+	maxLength  = 10000
+	maxPattern = 300
+)
+
 type field struct {
-	Name     string
-	Kind     form.Kind
-	Label    string
-	Required bool
-	Options  []string
+	Name           string    `json:"name"`
+	Kind           form.Kind `json:"kind"`
+	Label          string    `json:"label"`
+	Required       bool      `json:"required"`
+	Help           string    `json:"help"`
+	Placeholder    string    `json:"placeholder"`
+	Options        []string  `json:"options"`
+	MinLength      int       `json:"min_length"`
+	MaxLength      int       `json:"max_length"`
+	Min            *float64  `json:"min"`
+	Max            *float64  `json:"max"`
+	Pattern        string    `json:"pattern"`
+	PatternMessage string    `json:"pattern_message"`
+	Checks         []string  `json:"checks"`
 }
 
-// Definition accepts an ordered field list. Projects add their own submission
-// hooks, storage, captcha and delivery policy to the returned definition.
+// Problem is a mistake in a field list that the editor can correct. Text is
+// English, the builder shows it in the language of the user.
+type Problem struct {
+	// Field counts from 1, 0 concerns the whole form.
+	Field int
+	Text  string
+}
+
+func (p *Problem) Error() string {
+	if p.Field > 0 {
+		return fmt.Sprintf("form field %d: %s", p.Field, p.Text)
+	}
+	return "form: " + p.Text
+}
+
+var (
+	formName  = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
+	fieldName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,63}$`)
+
+	textKinds   = []form.Kind{form.KindText, form.KindEmail, form.KindTel, form.KindURL, form.KindTextarea}
+	choiceKinds = []form.Kind{form.KindSelect, form.KindRadio, form.KindCheckboxes}
+)
+
+// Definition builds a form from an ordered field list with the built-in field
+// types. Projects add their own submission hooks, storage, captcha and
+// delivery policy to it. Use Forms.Definition for own types and checks.
 func Definition(name, source string) (*form.Definition, error) {
-	if len(source) > 65536 || !regexp.MustCompile("^[a-z][a-z0-9_-]{0,39}$").MatchString(name) {
-		return nil, errors.New("invalid form name or configuration size")
+	return new(Forms).Definition(name, source)
+}
+
+// Definition builds a form from an ordered field list, including the field
+// types and checks of the project.
+func (f *Forms) Definition(name, source string) (*form.Definition, error) {
+	if !formName.MatchString(name) {
+		return nil, errors.New("invalid form name")
+	}
+	if len(source) > maxSource {
+		return nil, &Problem{Text: "The form is too large."}
 	}
 	decoder := json.NewDecoder(bytes.NewBufferString(source))
 	decoder.DisallowUnknownFields()
 	var fields []field
-	if err := decoder.Decode(&fields); err != nil {
-		return nil, fmt.Errorf("decode form fields: %w", err)
+	if decoder.Decode(&fields) != nil || decoder.Decode(new(any)) != io.EOF {
+		return nil, &Problem{Text: "The definition is not a valid field list."}
 	}
-	if decoder.Decode(new(any)) != io.EOF || len(fields) == 0 || len(fields) > 64 {
-		return nil, errors.New("expected one list of 1 to 64 fields")
+	if len(fields) == 0 || len(fields) > maxFields {
+		return nil, &Problem{Text: "A form needs 1 to 64 fields."}
 	}
 	d := form.New(name)
-	valid := regexp.MustCompile("^[a-zA-Z][a-zA-Z0-9_]{0,63}$")
-	for i, f := range fields {
-		_, found := d.Field(f.Name)
-		if !valid.MatchString(f.Name) || found || strings.TrimSpace(f.Label) == "" || len(f.Label) > 250 {
-			return nil, fmt.Errorf("invalid field %d", i+1)
-		}
-		var opts []form.FieldOption
-		opts = append(opts, form.Label(f.Label))
-		if f.Required {
-			opts = append(opts, form.Required())
-		}
-		switch f.Kind {
-		case form.KindSelect, form.KindRadio, form.KindCheckboxes:
-			if len(f.Options) == 0 || len(f.Options) > 100 {
-				return nil, fmt.Errorf("invalid options for field %d", i+1)
-			}
-			seen := map[string]bool{}
-			var choices []form.Choice
-			for _, v := range f.Options {
-				v = strings.TrimSpace(v)
-				if v == "" || len(v) > 180 || seen[v] {
-					return nil, fmt.Errorf("invalid option for field %d", i+1)
-				}
-				seen[v] = true
-				choices = append(choices, form.Choice{Value: v, Label: v})
-			}
-			switch f.Kind {
-			case form.KindSelect:
-				d.Select(f.Name, choices, opts...)
-			case form.KindRadio:
-				d.Radio(f.Name, choices, opts...)
-			case form.KindCheckboxes:
-				d.Checkboxes(f.Name, choices, opts...)
-			}
-		case form.KindText:
-			d.Text(f.Name, opts...)
-		case form.KindEmail:
-			d.Email(f.Name, opts...)
-		case form.KindTextarea:
-			d.Textarea(f.Name, opts...)
-		case form.KindTel:
-			d.Tel(f.Name, opts...)
-		case form.KindURL:
-			d.URL(f.Name, opts...)
-		case form.KindNumber:
-			d.Number(f.Name, opts...)
-		case form.KindDate:
-			d.Date(f.Name, opts...)
-		case form.KindTime:
-			d.Time(f.Name, opts...)
-		case form.KindDateTimeLocal:
-			d.DateTimeLocal(f.Name, opts...)
-		case form.KindCheckbox:
-			d.Checkbox(f.Name, opts...)
-		default:
-			return nil, fmt.Errorf("unsupported field type at %d", i+1)
+	for i, entry := range fields {
+		if text := f.add(d, entry); text != "" {
+			return nil, &Problem{Field: i + 1, Text: text}
 		}
 	}
 	if err := d.Check(); err != nil {
 		return nil, fmt.Errorf("validate form: %w", err)
 	}
 	return d, nil
+}
+
+// add appends one field and returns what is wrong with it.
+func (f *Forms) add(d *form.Definition, entry field) string {
+	if !fieldName.MatchString(entry.Name) {
+		return "The key starts with a letter and has only letters, digits and underscores."
+	}
+	if _, taken := d.Field(entry.Name); taken {
+		return "Another field already uses this key."
+	}
+	if strings.TrimSpace(entry.Label) == "" || len(entry.Label) > 250 {
+		return "Enter a label with at most 250 characters."
+	}
+	if len(entry.Help) > 500 || len(entry.Placeholder) > 250 || len(entry.PatternMessage) > 250 {
+		return "A text is too long."
+	}
+	options := []form.FieldOption{form.Label(entry.Label), form.Help(entry.Help), form.Placeholder(entry.Placeholder)}
+	if entry.Required {
+		options = append(options, form.Required())
+	}
+	custom, isCustom := f.types[string(entry.Kind)]
+	rules, text := f.rules(entry, isCustom)
+	if text != "" {
+		return text
+	}
+	options = append(options, rules...)
+	needsChoices := slices.Contains(choiceKinds, entry.Kind) || isCustom && custom.Choices
+	var choices []form.Choice
+	if needsChoices {
+		if choices, text = readChoices(entry.Options); text != "" {
+			return text
+		}
+	} else if len(entry.Options) > 0 {
+		return "This field type has no options."
+	}
+	switch entry.Kind {
+	case form.KindSelect:
+		d.Select(entry.Name, choices, options...)
+	case form.KindRadio:
+		d.Radio(entry.Name, choices, options...)
+	case form.KindCheckboxes:
+		d.Checkboxes(entry.Name, choices, options...)
+	case form.KindText:
+		d.Text(entry.Name, options...)
+	case form.KindEmail:
+		d.Email(entry.Name, options...)
+	case form.KindTextarea:
+		d.Textarea(entry.Name, options...)
+	case form.KindTel:
+		d.Tel(entry.Name, options...)
+	case form.KindURL:
+		d.URL(entry.Name, options...)
+	case form.KindNumber:
+		d.Number(entry.Name, options...)
+	case form.KindDate:
+		d.Date(entry.Name, options...)
+	case form.KindTime:
+		d.Time(entry.Name, options...)
+	case form.KindDateTimeLocal:
+		d.DateTimeLocal(entry.Name, options...)
+	case form.KindCheckbox:
+		d.Checkbox(entry.Name, options...)
+	default:
+		if !isCustom {
+			return "This field type is not available."
+		}
+		d.Custom(entry.Name, custom, append(options, form.Options(choices))...)
+	}
+	return ""
+}
+
+func readChoices(values []string) ([]form.Choice, string) {
+	if len(values) == 0 || len(values) > maxOptions {
+		return nil, "Enter 1 to 100 options."
+	}
+	choices := make([]form.Choice, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || len(value) > 180 || slices.ContainsFunc(choices, func(c form.Choice) bool { return c.Value == value }) {
+			return nil, "An option is empty, too long or listed twice."
+		}
+		choices = append(choices, form.Choice{Value: value, Label: value})
+	}
+	return choices, ""
+}
+
+// rules reads length, range, pattern and checks. A rule that the field type
+// ignores is refused, so nobody relies on it.
+func (f *Forms) rules(entry field, isCustom bool) ([]form.FieldOption, string) {
+	const unfit = "This rule does not fit the field type."
+	var options []form.FieldOption
+	isText := slices.Contains(textKinds, entry.Kind) || isCustom
+	if entry.MinLength != 0 || entry.MaxLength != 0 {
+		limit := 500
+		if entry.Kind == form.KindTextarea {
+			limit = maxLength
+		}
+		if entry.MaxLength != 0 {
+			limit = entry.MaxLength
+		}
+		switch {
+		case !isText:
+			return nil, unfit
+		case entry.MinLength < 0 || entry.MaxLength < 0 || limit > maxLength || entry.MinLength > limit:
+			return nil, "Check the minimum and maximum length."
+		}
+		options = append(options, form.MinLen(entry.MinLength), form.MaxLen(entry.MaxLength))
+	}
+	if entry.Min != nil || entry.Max != nil {
+		if entry.Kind != form.KindNumber && !isCustom {
+			return nil, unfit
+		}
+		if entry.Min != nil && entry.Max != nil && *entry.Min > *entry.Max {
+			return nil, "The smallest number is larger than the largest one."
+		}
+		if entry.Min != nil {
+			options = append(options, form.Min(*entry.Min))
+		}
+		if entry.Max != nil {
+			options = append(options, form.Max(*entry.Max))
+		}
+	}
+	if entry.Pattern != "" {
+		if !isText {
+			return nil, unfit
+		}
+		if _, ok := compilePattern(entry.Pattern); !ok {
+			return nil, "The regular expression is not valid."
+		}
+		options = append(options, form.Pattern(entry.Pattern, entry.PatternMessage))
+	}
+	for i, name := range entry.Checks {
+		check, ok := f.checks[name]
+		if !ok || slices.Contains(entry.Checks[:i], name) {
+			return nil, "A check of this field is not available."
+		}
+		if entry.Kind == form.KindCheckbox || entry.Kind == form.KindCheckboxes {
+			return nil, unfit
+		}
+		options = append(options, form.Check(check.Run))
+	}
+	return options, ""
+}
+
+// compilePattern accepts what form.Pattern can use: RE2 needs no protection
+// against slow expressions, but form.Pattern panics on an invalid one.
+func compilePattern(pattern string) (*regexp.Regexp, bool) {
+	if len(pattern) > maxPattern || !utf8.ValidString(pattern) {
+		return nil, false
+	}
+	if _, err := regexp.Compile(pattern); err != nil {
+		return nil, false
+	}
+	whole, err := regexp.Compile(`^(?:` + pattern + `)$`)
+	return whole, err == nil
 }
