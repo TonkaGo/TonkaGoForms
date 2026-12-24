@@ -166,3 +166,48 @@ func TestClearedValuesAreWritten(t *testing.T) {
 		t.Errorf("mail = %d", saved.Mail)
 	}
 }
+
+// A plain number could name a document that the user may not view.
+func TestMailDocumentIsACheckedReference(t *testing.T) {
+	old := map[string]any{"mail": float64(40), "entries": true}
+	if saved := readContent(old); saved.Mail != 0 || !needsMail(old) {
+		t.Errorf("old number is used: %+v", saved.delivery)
+	}
+	old["mail_document"] = []any{}
+	if needsMail(old) {
+		t.Error("a form saved without e-mail still asks for one")
+	}
+	for name, value := range map[string]any{
+		"number": float64(40),
+		"object": []any{map[string]any{"type": "object", "id": float64(40)}},
+		"text":   []any{"40"},
+	} {
+		if saved := readContent(map[string]any{"mail_document": value}); saved.Mail != 0 {
+			t.Errorf("%s = %d", name, saved.Mail)
+		}
+	}
+	for _, id := range []any{float64(40), int64(40), json.Number("40")} {
+		if saved := readContent(map[string]any{"mail_document": []any{map[string]any{"type": "document", "id": id}}}); saved.Mail != 40 {
+			t.Errorf("%T = %d", id, saved.Mail)
+		}
+	}
+	var definition struct {
+		Fields []struct {
+			Name, Type string
+			Allowed    []string
+			Types      []string `json:"allowed_document_types"`
+		}
+	}
+	if err := json.Unmarshal(schema().Classes[0].Definition, &definition); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range definition.Fields {
+		if field.Name == "mail" {
+			t.Error("the unchecked number is back")
+		}
+		if field.Name == mailField && field.Type == "relations" && len(field.Allowed) == 1 && field.Allowed[0] == "document" && len(field.Types) == 1 && field.Types[0] == "email" {
+			return
+		}
+	}
+	t.Error("no document relation for the e-mail")
+}

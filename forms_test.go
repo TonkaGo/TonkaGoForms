@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -85,7 +86,7 @@ func (h *fakeHost) ImportObject(_ context.Context, _ bundle.Access, row bundle.O
 		row.ID = int64(len(h.objects) + 10)
 		h.objects[row.ID] = &bundle.ObjectState{Object: bundle.Object{ID: row.ID, Key: row.Key, Path: row.ParentPath + "/" + row.Key, ClassKey: row.ClassKey}}
 	}
-	if maps.Equal(h.objects[row.ID].Data, row.Data) && h.objects[row.ID].Published {
+	if reflect.DeepEqual(h.objects[row.ID].Data, row.Data) && h.objects[row.ID].Published {
 		return bundle.ObjectImportResult{ID: row.ID, Action: "unchanged"}, nil
 	}
 	h.objects[row.ID].Data = row.Data

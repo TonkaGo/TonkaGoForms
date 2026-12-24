@@ -21,6 +21,10 @@ const (
 	// EntryFolder holds one folder of submissions for each form.
 	EntryFolder = "/form-entries"
 
+	// mailField is a relation: the core checks on every save that the user
+	// may view the document, also in the object editor and in imports.
+	mailField = "mail_document"
+
 	maxRecipients = 10
 )
 
@@ -48,20 +52,41 @@ func readDelivery(data map[string]any) delivery {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	flag := func(name string) bool { value, _ := data[name].(bool); return value }
 	out := delivery{Target: text("target"), Entries: flag("entries"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha")}
-	switch id := data["mail"].(type) {
-	case float64:
-		out.Mail = int64(id)
-	case int64:
-		out.Mail = id
-	case json.Number:
-		out.Mail, _ = id.Int64()
+	if list, _ := data[mailField].([]any); len(list) > 0 {
+		if reference, _ := list[0].(map[string]any); reference["type"] == "document" {
+			out.Mail = number(reference["id"])
+		}
 	}
 	return out
 }
 
+func number(value any) int64 {
+	switch id := value.(type) {
+	case float64:
+		return int64(id)
+	case int64:
+		return id
+	case json.Number:
+		out, _ := id.Int64()
+		return out
+	}
+	return 0
+}
+
+// needsMail tells whether a form still has only the number that versions up
+// to v1.0.0-rc.1 stored. Nobody checked the rights on that document when the
+// form was saved outside the builder, so it is not used.
+func needsMail(data map[string]any) bool {
+	return data[mailField] == nil && number(data["mail"]) > 0
+}
+
 func (d delivery) data() map[string]any {
 	// Zero and empty texts overwrite, a missing value would keep the old one.
-	return map[string]any{"target": d.Target, "entries": d.Entries, "mail": d.Mail, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
+	mails := []any{}
+	if d.Mail > 0 {
+		mails = append(mails, map[string]any{"type": "document", "id": d.Mail})
+	}
+	return map[string]any{"target": d.Target, "entries": d.Entries, mailField: mails, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
 }
 
 // recipients reads plain addresses, separated by commas.

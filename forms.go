@@ -191,6 +191,9 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 		return nil, ErrUnavailable
 	}
 	saved := readContent(object.Data)
+	if needsMail(object.Data) {
+		slog.WarnContext(ctx, "form sends no e-mail: choose the e-mail document again in the form builder", "form", id)
+	}
 	return f.build(saved, Info{ID: object.ID, Key: object.Key, Title: saved.Title})
 }
 

@@ -424,7 +424,7 @@ func schema() bundle.Schema {
 			{"name":"message","type":"input","title":"Message after sending"},
 			{"name":"redirect","type":"input","title":"Page after sending"},
 			{"name":"entries","type":"checkbox","title":"Save submissions"},
-			{"name":"mail","type":"number","title":"E-mail document (ID)"},
+			{"name":"mail_document","type":"relations","max_items":1,"allowed":["document"],"allowed_document_types":["email"],"title":"E-mail document"},
 			{"name":"mail_to","type":"input","title":"Recipients"},
 			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
 			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"}

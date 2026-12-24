@@ -152,7 +152,7 @@ deletes nothing.
 - `Load` returns only published objects of the class `form_definition`.
 - Labels, help and options are escaped. An own field type must escape its values itself.
 - The builder saves with the rights of the user. All writes need the CSRF token.
-- To choose an e-mail document, the user must be allowed to view it. Recipients are plain addresses without names or line breaks.
+- To choose an e-mail document, the user must be allowed to view it. The Core checks this on every save, also in the object editor and in imports. Recipients are plain addresses without names or line breaks.
 - The page after sending must be on the same website.
 - Visitors can never read saved submissions.
 - The Core protects submissions with a token, a rate limit, a hidden trap field and a minimum time. A form with a CAPTCHA refuses every submission while none is set up.
