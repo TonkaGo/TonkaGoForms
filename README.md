@@ -17,7 +17,7 @@ the CMS, send an e-mail or hand it to project code.
 Use Core v0.2.0-beta.28 or later.
 
 ```sh
-go get github.com/TonkaGo/TonkaGoForms@v0.3.0-beta.1
+go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.1
 ```
 
 Create the bundle and register it with the [form brick](docs/brick.md):

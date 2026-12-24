@@ -2,7 +2,7 @@ module github.com/TonkaGo/TonkaGoForms
 
 go 1.27.5
 
-require github.com/TonkaGo/TonkaGoCore v0.3.0-beta.1
+require github.com/TonkaGo/TonkaGoCore v1.0.0-rc.1
 
 require (
 	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28 // indirect

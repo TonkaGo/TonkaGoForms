@@ -27,7 +27,7 @@ var (
 // Manifest describes the bundle.
 func (f *Forms) Manifest() tonkago.BundleManifest {
 	return tonkago.BundleManifest{
-		Key: "forms", Name: "TonkaGoForms", Version: "0.3.0-beta.1", Description: "Build native form definitions",
+		Key: "forms", Name: "TonkaGoForms", Version: "1.0.0-rc.1", Description: "Build native form definitions",
 		Permissions:       []string{permissionManage},
 		PermissionCatalog: []tonkago.BundlePermission{{Key: permissionManage, Label: "Manage forms"}},
 		Navigation:        []tonkago.BundleNavigationItem{{Key: "forms-builder", Label: "Form builder", Icon: "dynamic_form", Route: adminRoute, Sidebar: true, Group: "communication", Permission: permissionManage}},
