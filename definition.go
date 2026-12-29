@@ -108,7 +108,7 @@ func (f *Forms) Definition(name, source string) (*form.Definition, error) {
 	if len(fields) == 0 || len(fields) > maxFields {
 		return nil, &Problem{Text: "A form needs 1 to 64 fields."}
 	}
-	d := form.New(name).StackBelow(saved.Stack)
+	d := form.New(name).StackBelow(saved.Stack).TranslationDomain(translationDomain)
 	for i, entry := range fields {
 		if text := f.add(d, entry); text != "" {
 			return nil, &Problem{Field: i + 1, Text: text}

@@ -63,6 +63,18 @@ submissions by itself. Delete them when you no longer need them.
 > Everyone who may publish objects in `/forms` decides where submissions go,
 > including the recipients. Give this right only to people you trust with the answers.
 
+## Translate a form
+
+One form is enough for all languages. Saving a form adds its labels,
+placeholders, help texts, options, button text and messages to
+**Translations**, domain `forms`. Enter the other languages there. A label can
+be a plain text such as `Company` or a key such as `contact.company`.
+
+- Several forms with the same text share one translation. Use a key when they need different ones.
+- A changed label is a new entry. The old one stays until you delete it.
+- An option keeps its original text as value in e-mails and submissions, only its display is translated.
+- The page and the e-mail document after sending apply to all languages.
+
 ## Rules
 
 Open **Help and rules** in a field.

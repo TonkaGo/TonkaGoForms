@@ -395,6 +395,7 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 			return nil, err
 		}
 	}
+	f.registerTexts(r.Context(), access, next)
 	state, err := f.state(r, access, result.ID)
 	if err != nil {
 		return nil, err
