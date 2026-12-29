@@ -122,11 +122,16 @@ func (h *fakeHost) GetDocument(_ context.Context, _ bundle.Access, id int64) (*b
 	case 40, 44:
 		return &bundle.Document{ID: id, Type: "email", Path: "/emails/contact"}, nil
 	case 41:
-		return &bundle.Document{ID: id, Type: "document", Path: "/en"}, nil
+		return &bundle.Document{ID: id, Type: "document", Path: "/site/en", Published: true}, nil
+	case 45:
+		return &bundle.Document{ID: id, Type: "document", Path: "/site/draft"}, nil
 	case 42:
 		return nil, bundle.ErrForbidden
 	}
 	return nil, nil
+}
+func (h *fakeHost) DocumentURL(context.Context, bundle.Access, int64, bool) (string, error) {
+	return "/en", nil
 }
 func (h *fakeHost) CreateObject(_ context.Context, _ bundle.Access, object bundle.NewObject) (bundle.CreatedObject, error) {
 	h.entries = append(h.entries, object)

@@ -208,12 +208,15 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 	if saved.translated() {
 		languages = f.languages(ctx, pageLanguage(ctx))
 	}
-	return f.build(saved, Info{ID: object.ID, Key: object.Key, Title: saved.Title}, languages)
+	return f.build(ctx, saved, Info{ID: object.ID, Key: object.Key, Title: saved.Title}, languages)
 }
 
 // build creates the form and applies its target.
-func (f *Forms) build(saved content, info Info, languages []string) (d *form.Definition, err error) {
+func (f *Forms) build(ctx context.Context, saved content, info Info, languages []string) (d *form.Definition, err error) {
 	saved = saved.in(languages)
+	if id, ok := pageID(saved.Redirect); ok {
+		saved.Redirect = f.pageAddress(ctx, id)
+	}
 	d, err = f.definition(fmt.Sprintf("form-%d", info.ID), saved.Fields, languages)
 	if err != nil {
 		return nil, err

@@ -10,9 +10,9 @@ body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
 .panel-title { display: flex; align-items: baseline; gap: var(--tonkago-space-2); margin-top: var(--tonkago-space-2); font-size: .9rem; }
 .panel-title span { color: var(--tonkago-color-text-muted); font-size: .75rem; font-weight: 400; }
 #settings { display: grid; gap: var(--tonkago-space-1); }
-.choice { display: grid; gap: .25rem; font-size: .8rem; }
+.choice { display: grid; gap: .25rem; min-width: 0; font-size: .8rem; }
+.choice .token-list { min-width: 0; }
 .choice > span { color: var(--tonkago-color-text-muted); font-weight: 600; }
-#mail-path { min-width: 0; overflow-wrap: anywhere; }
 .item-body .hint { margin-top: calc(-1 * var(--tonkago-space-2)); font-size: .76rem; }
 #captcha .plugin-notice { margin: 0; }
 .form-entry { position: relative; }
@@ -62,7 +62,6 @@ body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
 .is-translated > label { display: none !important; }
 .options { display: grid; gap: var(--tonkago-space-2); }
 .options:empty { display: none; }
-#mail-path.hint { margin: 0; }
 
 /* The preview is a page of the website, so it stays light in dark mode. */
 .stage { position: sticky; top: 0; overflow: hidden; }

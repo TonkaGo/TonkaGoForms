@@ -41,10 +41,10 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 | Setting | What happens |
 |---|---|
 | Save submissions in the CMS | Each submission becomes an object in `/form-entries`, in a folder for this form. |
-| Send an e-mail | Sends the chosen e-mail document. Enter up to 10 recipients or leave the field empty to use the address of the document. |
+| Send an e-mail | Sends the chosen e-mail document. Drag it from the tree onto the field or select it. Enter up to 10 recipients or leave the field empty to use the address of the document. |
 | Action of the project | Runs a step that your [developer set up](project.md#actions). |
 | Message after sending | Appears above the form. |
-| Or continue on this page | Opens another page of your website, for example `/en/thanks`. |
+| Or continue on this page | Opens another page of your website. Drag it from the tree onto the field or select it. The address follows when the page moves. Visitors see the message instead while the page is not published. |
 
 To publish a form, choose a place for the submission: the CMS, an e-mail or an
 action of the project.

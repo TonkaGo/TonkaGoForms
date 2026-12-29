@@ -32,7 +32,7 @@ let csrf = "", project = {checks: [], targets: [], forms: [], languages: []}, cu
 // Texts exist per language, "" is the default language of the website. The same
 // inputs show the chosen one, everything else applies to all languages.
 const fieldTexts = ["label", "help", "placeholder", "pattern_message"];
-const formTexts = ["submit_label", "message", "redirect"];
+const formTexts = ["submit_label", "message", "redirect", "mail"];
 let lang = "", after = {"": {}};
 function keep(elements, names, texts) {
   texts[lang] ||= {};
@@ -43,6 +43,7 @@ function display(elements, names, texts) {
     elements[name].value = texts[lang]?.[name] || "";
     elements[name].dataset.hint ??= elements[name].placeholder;
     elements[name].placeholder = lang && texts[""][name] || elements[name].dataset.hint;
+    if (elements[name].dataset.studioReference) elements[name].dispatchEvent(new Event("change"));
   }
 }
 const optionsOf = row => row.elements.options.value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -93,7 +94,6 @@ function displayTexts() {
   showLanguage();
   rows().forEach(row => { display(row.elements, fieldTexts, row.texts); displayOptions(row); });
   display(settings, formTexts, after);
-  displayMail();
   displayCode(document);
 }
 const defaultCode = () => project.languages.find(l => l.default)?.code || "";
@@ -115,6 +115,12 @@ function translations(texts) {
     if (language && filled.length) out[language] = Object.fromEntries(filled);
   }
   return out;
+}
+
+// afterwards is what differs per language after sending, as the server reads it.
+function afterwards() {
+  keep(settings, formTexts, after);
+  return translations(Object.fromEntries(Object.entries(after).map(([language, texts]) => [language, {...texts, mail: Number(texts.mail) || 0}])));
 }
 
 // fits tells which settings a field type has.
@@ -239,7 +245,7 @@ function mark() {
   shown().forEach((field, i) => field.classList.toggle("is-chosen", !!list[i]?.classList.contains("is-open")));
 }
 
-const delivers = () => settings.entries.checked || after[""].mail > 0 || settings.target.value !== "";
+const delivers = () => settings.entries.checked || Number((lang ? after[""] : {mail: settings.mail.value}).mail) > 0 || settings.target.value !== "";
 function buttons() {
   const ready = valid && !busy && project.installed && settings.title.value.trim() !== "";
   get("save").disabled = !ready;
@@ -250,7 +256,7 @@ function buttons() {
   settings.key.readOnly = current.id > 0;
   get("name").textContent = settings.title.value.trim() || t("New form");
   get("unsaved").hidden = !dirty;
-  get("mail-settings").hidden = !Object.values(after).some(texts => texts.mail);
+  get("mail-settings").hidden = !settings.mail.value && !Object.entries(after).some(([language, texts]) => language !== lang && texts.mail);
   get("captcha-open").hidden = !settings.captcha.checked || !project.captcha?.editable;
   get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
   get("steps").textContent = delivers() ? "" : t("not set");
@@ -266,10 +272,10 @@ function refresh() {
   timer = setTimeout(async () => {
     const turn = ++round, list = rows();
     let html = "", problem = "", wrong = 0;
-    keep(settings, formTexts, after);
+    const others = afterwards();
     if (list.length) {
       try {
-        html = (await call("check", {fields: definition(), submit_label: after[""].submit_label, translations: translations(after), language: lang})).html;
+        html = (await call("check", {fields: definition(), submit_label: after[""].submit_label, translations: others, language: lang})).html;
       } catch (error) { problem = error.message; wrong = error.field; }
     }
     if (turn !== round) return;
@@ -378,17 +384,6 @@ function append(f) {
   return row;
 }
 
-function setMail(id, path) {
-  Object.assign(after[lang] ||= {}, {mail: id || 0, mail_path: id ? path || "#" + id : ""});
-  displayMail();
-}
-function displayMail() {
-  const own = after[lang]?.mail, chosen = own ? after[lang] : after[""];
-  get("mail-path").textContent = chosen.mail ? chosen.mail_path : "";
-  get("mail-path").classList.toggle("hint", !own);
-  get("mail-clear").hidden = !own;
-}
-
 function badge(published) {
   const state = get("state");
   state.hidden = !current.id;
@@ -404,8 +399,8 @@ function fill(form) {
   for (const name of ["title", "key", "mail_to"]) settings[name].value = form[name] || "";
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
   settings.stack.value = saved.stack || "medium";
-  after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: form.mail || 0, mail_path: form.mail_path || "#" + form.mail}};
-  for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail_path: texts.mail_path || "#" + texts.mail};
+  after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: String(form.mail || "")}};
+  for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail: String(texts.mail || "")};
   // A new form starts with the texts that all languages fall back to.
   if (!current.id) lang = "";
   const target = settings.target;
@@ -502,17 +497,15 @@ async function store(publish) {
   busy = true;
   buttons();
   try {
-    keep(settings, formTexts, after);
-    const {submit_label, message, redirect, mail = 0, mail_path = ""} = after[""], others = {};
-    for (const [language, texts] of Object.entries(after)) others[language] = texts.mail ? texts : {...texts, mail_path: ""};
+    const others = afterwards(), {submit_label, message, redirect, mail} = after[""];
     const form = {
-      key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: translations(others),
-      target: settings.target.value, entries: settings.entries.checked, mail, mail_to: settings.mail_to.value,
+      key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: others,
+      target: settings.target.value, entries: settings.entries.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
       message, redirect, captcha: settings.captcha.checked,
     };
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
     current = {id: answer.id, base: answer.base};
-    stored = {...form, ...answer, mail_path};
+    stored = {...form, ...answer};
     settings.key.value = answer.key;
     dirty = false;
     badge(answer.published);
@@ -577,16 +570,6 @@ new ResizeObserver(() => {
   const form = get("preview").firstElementChild && get("preview").querySelector("form");
   get("size").textContent = form ? Math.round(form.getBoundingClientRect().width) + " px" : "";
 }).observe(get("preview"));
-get("mail-choose").onclick = async () => {
-  try {
-    const picked = await bridge("select", {kinds: ["document"], types: {document: ["email"]}});
-    if (!picked) return;
-    setMail(Number(picked.id), picked.path);
-    touched();
-    buttons();
-  } catch (error) { notice(error.message, "error"); }
-};
-get("mail-clear").onclick = () => { setMail(0); touched(); buttons(); };
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();

@@ -72,7 +72,7 @@ func TestDeliverySteps(t *testing.T) {
 
 func TestEntriesAreSaved(t *testing.T) {
 	f, host := testForms(t)
-	d, err := f.build(content{Title: "Tour", delivery: delivery{Entries: true}, Fields: `[
+	d, err := f.build(t.Context(), content{Title: "Tour", delivery: delivery{Entries: true}, Fields: `[
 		{"name":"name","kind":"text","label":"Name"},
 		{"name":"way","kind":"select","label":"Way","options":["Lake","Forest"]},
 		{"name":"news","kind":"checkbox","label":"News"}]`}, Info{ID: 3, Key: "tour", Title: "Tour"}, nil)

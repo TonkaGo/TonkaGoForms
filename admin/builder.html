@@ -60,11 +60,7 @@
                   <p class="hint">{{t "They are objects in the folder form-entries. Everyone who may view this folder can read them. Delete them when you no longer need them."}}</p>
                   <div class="choice">
                     <span>{{t "Send an e-mail"}}<span class="hint" data-code></span></span>
-                    <div class="plugin-actions">
-                      <button type="button" class="is-small" id="mail-choose">{{t "Choose e-mail document"}}</button>
-                      <span id="mail-path"></span>
-                      <button type="button" class="item-tool" id="mail-clear" aria-label="{{t "Remove"}}" title="{{t "Remove"}}">×</button>
-                    </div>
+                    <input name="mail" aria-label="{{t "Send an e-mail"}}" data-studio-reference="document" data-types="email" inputmode="numeric" maxlength="18">
                   </div>
                   <div class="group" id="mail-settings" hidden>
                     <label>{{t "Recipients"}}<input name="mail_to" maxlength="500" placeholder="office@example.com" spellcheck="false"></label>
@@ -72,7 +68,10 @@
                   </div>
                   <label id="target-row">{{t "Action of the project"}}<select name="target"></select></label>
                   <label><span>{{t "Message after sending"}}<span class="hint" data-code></span></span><textarea name="message" maxlength="250" rows="2"></textarea></label>
-                  <label><span>{{t "Or continue on this page"}}<span class="hint" data-code></span></span><input name="redirect" maxlength="250" placeholder="/en/thanks" spellcheck="false"></label>
+                  <div class="choice">
+                    <span>{{t "Or continue on this page"}}<span class="hint" data-code></span></span>
+                    <input name="redirect" aria-label="{{t "Or continue on this page"}}" data-studio-reference="document" data-types="document" maxlength="250" spellcheck="false">
+                  </div>
                 </div>
               </div>
             </form>

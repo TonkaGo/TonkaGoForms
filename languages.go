@@ -39,8 +39,6 @@ type formTexts struct {
 	Message     string `json:"message,omitempty"`
 	Redirect    string `json:"redirect,omitempty"`
 	Mail        int64  `json:"mail,omitempty"`
-	// MailPath names the e-mail document for the editor, it is not stored.
-	MailPath string `json:"mail_path,omitempty"`
 }
 
 func validLanguages[T any](translations map[string]T) bool {

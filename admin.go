@@ -263,8 +263,6 @@ type document struct {
 	Base      string `json:"base"`
 	Published bool   `json:"published"`
 	Publish   bool   `json:"publish,omitempty"`
-	// MailPath names the e-mail document for the editor.
-	MailPath string `json:"mail_path,omitempty"`
 	// Language is the language of the preview, "" for the default one.
 	Language string `json:"language,omitempty"`
 }
@@ -314,24 +312,11 @@ func (f *Forms) open(r *http.Request, access bundle.Access) (any, error) {
 		return nil, err
 	}
 	saved := readContent(state.Data)
-	mailPath := func(id int64) string {
-		if id > 0 {
-			if page, err := f.host.GetDocument(r.Context(), access, id); err == nil && page != nil {
-				return page.Path
-			}
-		}
-		return ""
-	}
-	base := saved.fingerprint()
-	for language, texts := range saved.Translations {
-		texts.MailPath = mailPath(texts.Mail)
-		saved.Translations[language] = texts
-	}
 	fields := json.RawMessage(saved.Fields)
 	if !json.Valid(fields) {
 		fields = json.RawMessage("[]")
 	}
-	return document{ID: id, Key: state.Key, MailPath: mailPath(saved.Mail), Title: saved.Title, SubmitLabel: saved.SubmitLabel, Translations: saved.Translations, delivery: saved.delivery, Fields: fields, Base: base, Published: state.Published}, nil
+	return document{ID: id, Key: state.Key, Title: saved.Title, SubmitLabel: saved.SubmitLabel, Translations: saved.Translations, delivery: saved.delivery, Fields: fields, Base: saved.fingerprint(), Published: state.Published}, nil
 }
 
 // check validates the form and returns the preview as visitors will see it.
@@ -394,6 +379,23 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 		}
 		mails = append(mails, texts.Mail)
 	}
+	redirects := []string{next.Redirect}
+	for _, texts := range next.Translations {
+		redirects = append(redirects, texts.Redirect)
+	}
+	for _, redirect := range redirects {
+		id, ok := pageID(redirect)
+		if !ok {
+			continue
+		}
+		page, err := f.host.GetDocument(r.Context(), access, id)
+		if err != nil && !errors.Is(err, bundle.ErrNotFound) && !errors.Is(err, bundle.ErrForbidden) {
+			return nil, err
+		}
+		if err != nil || page == nil || page.Type != "document" {
+			return nil, refuse(http.StatusUnprocessableEntity, "Choose a page of the website.")
+		}
+	}
 	for _, id := range mails {
 		if id == 0 {
 			continue
@@ -416,7 +418,7 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 		if next.Target == "" && !next.in(languages).delivers() && !input.Publish {
 			continue
 		}
-		if _, err := f.build(next, Info{ID: input.ID, Key: input.Key, Title: next.Title}, languages); err != nil {
+		if _, err := f.build(r.Context(), next, Info{ID: input.ID, Key: input.Key, Title: next.Title}, languages); err != nil {
 			var problem *Problem
 			if errors.As(err, &problem) {
 				return nil, err

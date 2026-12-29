@@ -131,7 +131,6 @@
     "After sending": "Nach dem Absenden",
     "Or continue on this page": "Oder auf dieser Seite weiterfahren",
     "Add the first field to see the form here.": "Füge das erste Feld hinzu, dann erscheint hier das Formular.",
-    "Choose e-mail document": "E-Mail-Dokument wählen",
     "Delete form": "Formular löschen",
     "Provider": "Anbieter",
     "The form is in the trash.": "Das Formular liegt im Papierkorb.",
@@ -153,7 +152,8 @@
     "A translation is too long or has an unknown language.": "Eine Übersetzung ist zu lang oder hat eine unbekannte Sprache.",
     "Set up CAPTCHA": "CAPTCHA einrichten",
     "Search by name or code (e.g. German, de_CH)?": "Suche nach Name oder Code (z. B. Deutsch, de_CH)?",
-    "No languages found.": "Keine Sprachen gefunden."
+    "No languages found.": "Keine Sprachen gefunden.",
+    "Choose a page of the website.": "Wähle eine Seite der Website."
   },
   "fr": {
     "Form builder": "Créateur de formulaires",
@@ -287,7 +287,6 @@
     "After sending": "Après l'envoi",
     "Or continue on this page": "Ou continuer sur cette page",
     "Add the first field to see the form here.": "Ajoutez le premier champ pour voir le formulaire ici.",
-    "Choose e-mail document": "Choisir un document e-mail",
     "Delete form": "Supprimer le formulaire",
     "Provider": "Fournisseur",
     "The form is in the trash.": "Le formulaire est dans la corbeille.",
@@ -309,7 +308,8 @@
     "A translation is too long or has an unknown language.": "Une traduction est trop longue ou a une langue inconnue.",
     "Set up CAPTCHA": "Configurer le CAPTCHA",
     "Search by name or code (e.g. German, de_CH)?": "Rechercher par nom ou code (p. ex. Allemand, de_CH)?",
-    "No languages found.": "Aucune langue trouvée."
+    "No languages found.": "Aucune langue trouvée.",
+    "Choose a page of the website.": "Choisissez une page du site."
   },
   "it": {
     "Form builder": "Generatore di moduli",
@@ -443,7 +443,6 @@
     "After sending": "Dopo l'invio",
     "Or continue on this page": "Oppure continua su questa pagina",
     "Add the first field to see the form here.": "Aggiungi il primo campo per vedere qui il modulo.",
-    "Choose e-mail document": "Scegli documento e-mail",
     "Delete form": "Elimina modulo",
     "Provider": "Fornitore",
     "The form is in the trash.": "Il modulo è nel cestino.",
@@ -465,7 +464,8 @@
     "A translation is too long or has an unknown language.": "Una traduzione è troppo lunga o ha una lingua sconosciuta.",
     "Set up CAPTCHA": "Configura il CAPTCHA",
     "Search by name or code (e.g. German, de_CH)?": "Cerca per nome o codice (es. Tedesco, de_CH)?",
-    "No languages found.": "Nessuna lingua trovata."
+    "No languages found.": "Nessuna lingua trovata.",
+    "Choose a page of the website.": "Scegli una pagina del sito."
   },
   "es": {
     "Form builder": "Creador de formularios",
@@ -599,7 +599,6 @@
     "After sending": "Después de enviar",
     "Or continue on this page": "O continuar en esta página",
     "Add the first field to see the form here.": "Añade el primer campo para ver aquí el formulario.",
-    "Choose e-mail document": "Elegir documento de correo",
     "Delete form": "Eliminar formulario",
     "Provider": "Proveedor",
     "The form is in the trash.": "El formulario está en la papelera.",
@@ -621,6 +620,7 @@
     "A translation is too long or has an unknown language.": "Una traducción es demasiado larga o tiene un idioma desconocido.",
     "Set up CAPTCHA": "Configurar el CAPTCHA",
     "Search by name or code (e.g. German, de_CH)?": "Buscar por nombre o código (p. ej. Alemán, de_CH)?",
-    "No languages found.": "No se encontraron idiomas."
+    "No languages found.": "No se encontraron idiomas.",
+    "Choose a page of the website.": "Elige una página del sitio."
   }
 }

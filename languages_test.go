@@ -13,7 +13,7 @@ import (
 const translatedForm = `"title":"Kontakt","submit_label":"Senden","message":"Danke","entries":true,"mail":40,
 	"fields":[{"name":"title","kind":"select","label":"Anrede","placeholder":"Wählen","options":["Frau","Herr"],
 		"translations":{"en":{"label":"Salutation","options":{"Frau":"Ms","Alt":"Old"}},"fr":{"label":"Civilité","placeholder":"Choisir"}}}],
-	"translations":{"en":{"submit_label":"Send","message":"Thanks","mail":44,"mail_path":"/x"},"en_GB":{"redirect":"/gb/thanks"},"fr":{}}`
+	"translations":{"en":{"submit_label":"Send","message":"Thanks","mail":44},"en_GB":{"redirect":"/gb/thanks"},"fr":{}}`
 
 func TestLanguages(t *testing.T) {
 	f, host := testForms(t)
@@ -22,7 +22,7 @@ func TestLanguages(t *testing.T) {
 		t.Fatalf("save = %d %v", status, answer)
 	}
 	id := int64(answer["id"].(float64))
-	if saved := host.objects[id].Data["translations"].(string); strings.Contains(saved, "mail_path") || strings.Contains(saved, "fr") {
+	if saved := host.objects[id].Data["translations"].(string); strings.Contains(saved, "fr") {
 		t.Errorf("saved = %s", saved)
 	}
 	for language, want := range map[string]struct {
@@ -90,5 +90,23 @@ func TestOnlyMissingTranslationsAreRegistered(t *testing.T) {
 	got := slices.DeleteFunc(saved.texts([]string{"en"}), func(text string) bool { return text == "" })
 	if !slices.Equal(got, []string{"y", "Danke"}) {
 		t.Errorf("texts = %q", got)
+	}
+}
+
+func TestPageAfterSending(t *testing.T) {
+	f, _ := testForms(t)
+	for redirect, want := range map[string]string{"41": "/en", "45": "", "/old/path": "/old/path"} {
+		d, err := f.build(t.Context(), content{Title: "A", Fields: oneField, delivery: delivery{Entries: true, Message: "Thanks", Redirect: redirect}}, Info{ID: 1}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if message, got := d.Success(); got != want || message != "Thanks" {
+			t.Errorf("%s = %q %q", redirect, got, message)
+		}
+	}
+	for redirect, want := range map[string]int{"41": http.StatusOK, "40": http.StatusUnprocessableEntity, "42": http.StatusUnprocessableEntity, "43": http.StatusUnprocessableEntity} {
+		if status, answer := request(t, f, "save", `{"key":"a`+redirect+`","title":"A","entries":true,"fields":`+oneField+`,"translations":{"en":{"redirect":"`+redirect+`"}}}`); status != want {
+			t.Errorf("save %s = %d %v", redirect, status, answer)
+		}
 	}
 }
