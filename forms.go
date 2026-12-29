@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"github.com/TonkaGo/TonkaGoCore"
 	"github.com/TonkaGo/TonkaGoCore/bundle"
@@ -158,12 +160,18 @@ type content struct {
 	Fields      string `json:"fields"`
 	// Translations has the texts and the e-mail document by language.
 	Translations map[string]formTexts `json:"translations,omitempty"`
+	// mailAllow is the set of e-mail document ids the core checked the
+	// view right for (the mail_document relation). It is derived from the
+	// stored object, never persisted on its own; build honours a chosen
+	// e-mail only when it is in this set.
+	mailAllow map[int64]bool
 	delivery
 }
 
 func readContent(data map[string]any) content {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	out := content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
+	out.mailAllow = mailReferences(data)
 	if saved := text("translations"); saved != "" && json.Unmarshal([]byte(saved), &out.Translations) != nil {
 		out.Translations = nil // changed by hand, the form still works
 	}
@@ -173,6 +181,13 @@ func readContent(data map[string]any) content {
 func (c content) data() map[string]any {
 	data := c.delivery.data()
 	data["title"], data["submit_label"], data["fields"] = c.Title, c.SubmitLabel, c.Fields
+	// The e-mail documents (default and per-language) are stored as one
+	// checked relation, so the core verifies the view right on every save.
+	perLanguage := make([]int64, 0, len(c.Translations))
+	for _, language := range slices.Sorted(maps.Keys(c.Translations)) {
+		perLanguage = append(perLanguage, c.Translations[language].Mail)
+	}
+	data[mailField] = mailDocuments(c.Mail, perLanguage)
 	data["translations"] = ""
 	if len(c.Translations) > 0 {
 		saved, _ := json.Marshal(c.Translations) // only texts and numbers
@@ -204,6 +219,9 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 		return nil, ErrUnavailable
 	}
 	saved := readContent(object.Data)
+	if needsMail(object.Data) {
+		slog.WarnContext(ctx, "form sends no e-mail: choose the e-mail document again in the form builder and publish", "form", id)
+	}
 	var languages []string
 	if saved.translated() {
 		languages = f.languages(ctx, pageLanguage(ctx))
@@ -214,6 +232,14 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 // build creates the form and applies its target.
 func (f *Forms) build(ctx context.Context, saved content, info Info, languages []string) (d *form.Definition, err error) {
 	saved = saved.in(languages)
+	// Honour a chosen e-mail document only when the core checked the view
+	// right for it (it is in the mail_document relation). This closes the
+	// object-editor and import paths, where a plain number in the
+	// translations JSON could otherwise name a document the user may not see.
+	if saved.Mail > 0 && !saved.mailAllow[saved.Mail] {
+		slog.WarnContext(ctx, "form e-mail document is not a checked reference, skipped", "form", info.ID, "mail", saved.Mail)
+		saved.Mail = 0
+	}
 	if id, ok := pageID(saved.Redirect); ok {
 		saved.Redirect = f.pageAddress(ctx, id)
 	}
