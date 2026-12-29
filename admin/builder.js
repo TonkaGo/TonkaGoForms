@@ -27,7 +27,81 @@ const json = get("json");
 const rows = () => Array.from(fields.children);
 const custom = {};
 let ownKey = false;
-let csrf = "", project = {checks: [], targets: [], forms: []}, current = {id: 0, base: ""}, stored = {}, mail = 0, dirty = false, busy = false, valid = false;
+let csrf = "", project = {checks: [], targets: [], forms: [], languages: []}, current = {id: 0, base: ""}, stored = {}, dirty = false, busy = false, valid = false;
+
+// Texts exist per language, "" is the default language of the website. The same
+// inputs show the chosen one, everything else applies to all languages.
+const fieldTexts = ["label", "help", "placeholder", "pattern_message"];
+const formTexts = ["submit_label", "message", "redirect"];
+let lang = "", after = {"": {}};
+function keep(elements, names, texts) {
+  texts[lang] ||= {};
+  for (const name of names) texts[lang][name] = elements[name].value.trim();
+}
+function display(elements, names, texts) {
+  for (const name of names) {
+    elements[name].value = texts[lang]?.[name] || "";
+    elements[name].dataset.hint ??= elements[name].placeholder;
+    elements[name].placeholder = lang && texts[""][name] || elements[name].dataset.hint;
+  }
+}
+const optionsOf = row => row.elements.options.value.split("\n").map(s => s.trim()).filter(Boolean);
+// displayOptions lists every option with an input for its translation.
+function displayOptions(row) {
+  const list = row.querySelector("[data-translate]");
+  list.parentElement.classList.toggle("is-translated", !!lang);
+  list.replaceChildren(...(lang ? optionsOf(row) : []).map(option => {
+    const label = document.createElement("label"), input = document.createElement("input");
+    Object.assign(input, {value: row.texts[lang]?.options?.[option] || "", placeholder: option, maxLength: 120});
+    input.dataset.option = option;
+    label.append(option, input);
+    return label;
+  }));
+}
+function keepRow(row) {
+  keep(row.elements, fieldTexts, row.texts);
+  if (!lang) return;
+  const options = row.texts[lang].options = {};
+  row.querySelectorAll("[data-option]").forEach(input => { if (input.value.trim()) options[input.dataset.option] = input.value.trim(); });
+}
+// renameOptions keeps the translations when somebody corrects an option.
+function renameOptions(row) {
+  const before = row.options, now = optionsOf(row);
+  row.options = now;
+  if (before.length !== now.length) return;
+  before.forEach((old, i) => {
+    if (old === now[i] || now.includes(old)) return;
+    for (const texts of Object.values(row.texts)) {
+      if (!texts.options?.[old]) continue;
+      texts.options[now[i]] = texts.options[old];
+      delete texts.options[old];
+    }
+  });
+}
+function speak(language) {
+  rows().forEach(keepRow);
+  keep(settings, formTexts, after);
+  lang = language;
+  get("language").value = lang;
+  displayTexts();
+  show();
+}
+function displayTexts() {
+  document.querySelector(".builder").classList.toggle("is-translating", !!lang);
+  get("translating").hidden = !lang;
+  rows().forEach(row => { display(row.elements, fieldTexts, row.texts); displayOptions(row); });
+  display(settings, formTexts, after);
+  displayMail();
+}
+// translations leaves out empty texts, the server falls back for them.
+function translations(texts) {
+  const out = {};
+  for (const [language, entry] of Object.entries(texts)) {
+    const filled = Object.entries(entry).filter(([, value]) => value && (typeof value !== "object" || Object.keys(value).length));
+    if (language && filled.length) out[language] = Object.fromEntries(filled);
+  }
+  return out;
+}
 
 // fits tells which settings a field type has.
 function fits(kind, part) {
@@ -77,14 +151,15 @@ function notice(text, kind = "info") {
 }
 
 function read(row) {
-  const el = row.elements, kind = el.kind.value;
-  const out = {name: el.key.value.trim(), kind, label: el.label.value.trim(), required: el.required.checked};
-  const text = name => { const value = el[name].value.trim(); if (value) out[name] = value; };
+  keepRow(row);
+  const el = row.elements, kind = el.kind.value, base = row.texts[""];
+  const out = {name: el.key.value.trim(), kind, label: base.label, required: el.required.checked};
+  const text = name => { const value = name in base ? base[name] : el[name].value.trim(); if (value) out[name] = value; };
   const number = name => { if (el[name].value !== "") out[name] = Number(el[name].value); };
   if (row.dataset.width !== "12") out.width = Number(row.dataset.width);
   text("help");
   if (fits(kind, "placeholder")) text("placeholder");
-  if (fits(kind, "options")) out.options = el.options.value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (fits(kind, "options")) out.options = optionsOf(row);
   if (fits(kind, "length")) { number("min_length"); number("max_length"); }
   if (fits(kind, "range")) { number("min"); number("max"); }
   if (fits(kind, "pattern")) { text("pattern"); if (out.pattern) text("pattern_message"); }
@@ -92,6 +167,16 @@ function read(row) {
     const checks = Array.from(row.querySelectorAll("[data-check]:checked"), input => input.value);
     if (checks.length) out.checks = checks;
   }
+  const others = {};
+  for (const [language, entry] of Object.entries(row.texts)) {
+    others[language] = {
+      label: entry.label, help: entry.help, placeholder: out.placeholder !== undefined || fits(kind, "placeholder") ? entry.placeholder : "",
+      pattern_message: out.pattern ? entry.pattern_message : "",
+      options: Object.fromEntries((out.options || []).filter(option => entry.options?.[option]).map(option => [option, entry.options[option]])),
+    };
+  }
+  const translated = translations(others);
+  if (Object.keys(translated).length) out.translations = translated;
   return out;
 }
 
@@ -109,7 +194,7 @@ function show() {
     row.querySelector("[data-pattern]").hidden = !el.pattern.value;
     row.querySelector("[data-step='-1']").disabled = i === 0;
     row.querySelector("[data-step='1']").disabled = i === list.length - 1;
-    row.querySelector(".item-label").textContent = el.label.value.trim() || t("New field");
+    row.querySelector(".item-label").textContent = el.label.value.trim() || row.texts[""].label || t("New field");
     row.querySelector("small").textContent = (el.required.checked ? "* " : "") + (widths[width] || "");
     row.querySelector("[data-icon]").textContent = icons[el.kind.value] || "extension";
     row.querySelectorAll("[data-width]").forEach(button => {
@@ -140,7 +225,7 @@ function mark() {
   shown().forEach((field, i) => field.classList.toggle("is-chosen", !!list[i]?.classList.contains("is-open")));
 }
 
-const delivers = () => settings.entries.checked || mail > 0 || settings.target.value !== "";
+const delivers = () => settings.entries.checked || after[""].mail > 0 || settings.target.value !== "";
 function buttons() {
   const ready = valid && !busy && project.installed && settings.title.value.trim() !== "";
   get("save").disabled = !ready;
@@ -151,7 +236,7 @@ function buttons() {
   settings.key.readOnly = current.id > 0;
   get("name").textContent = settings.title.value.trim() || t("New form");
   get("unsaved").hidden = !dirty;
-  get("mail-settings").hidden = get("mail-clear").hidden = !mail;
+  get("mail-settings").hidden = !Object.values(after).some(texts => texts.mail);
   get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
   get("steps").textContent = delivers() ? "" : t("not set");
 }
@@ -166,9 +251,10 @@ function refresh() {
   timer = setTimeout(async () => {
     const turn = ++round, list = rows();
     let html = "", problem = "", wrong = 0;
+    keep(settings, formTexts, after);
     if (list.length) {
       try {
-        html = (await call("check", {fields: definition(), submit_label: settings.submit_label.value})).html;
+        html = (await call("check", {fields: definition(), submit_label: after[""].submit_label, translations: translations(after), language: lang})).html;
       } catch (error) { problem = error.message; wrong = error.field; }
     }
     if (turn !== round) return;
@@ -206,6 +292,8 @@ let dragged;
 function append(f) {
   const row = get("row").content.firstElementChild.cloneNode(true);
   const el = row.elements;
+  row.texts = {"": Object.fromEntries(fieldTexts.map(name => [name, f[name] || ""]))};
+  for (const [language, texts] of Object.entries(f.translations || {})) row.texts[language] = {...texts, options: {...texts.options}};
   Object.entries(kinds).forEach(([value, label]) => el.kind.add(new Option(t(label), value)));
   Object.values(custom).forEach(type => el.kind.add(new Option(type.label, type.name)));
   if (![...el.kind.options].some(o => o.value === f.kind)) el.kind.add(new Option(f.kind, f.kind));
@@ -226,17 +314,21 @@ function append(f) {
   row.querySelector(".item-open").onclick = () => open(row.classList.contains("is-open") ? null : row);
   el.kind.value = f.kind;
   el.key.value = f.name;
-  el.label.value = f.label;
   el.required.checked = !!f.required;
   el.options.value = (f.options || []).join("\n");
-  for (const name of ["help", "placeholder", "min_length", "max_length", "min", "max", "pattern", "pattern_message"]) el[name].value = f[name] ?? "";
+  row.options = optionsOf(row);
+  el.options.addEventListener("input", () => renameOptions(row));
+  for (const name of ["min_length", "max_length", "min", "max", "pattern"]) el[name].value = f[name] ?? "";
+  display(el, fieldTexts, row.texts);
+  displayOptions(row);
   const preset = () => { const i = presets.findIndex(p => p[1] === el.pattern.value); el.preset.value = i < 0 ? "own" : i; };
   preset();
   el.preset.onchange = () => {
     const chosen = presets[el.preset.value];
     if (!chosen) { el.pattern.focus(); return; }
     el.pattern.value = chosen[1];
-    el.pattern_message.value = chosen[2] && t(chosen[2]);
+    row.texts[""].pattern_message = chosen[2] && t(chosen[2]);
+    display(el, ["pattern_message"], row.texts);
     trySample(row);
     change();
   };
@@ -271,8 +363,14 @@ function append(f) {
 }
 
 function setMail(id, path) {
-  mail = id || 0;
-  get("mail-path").textContent = mail ? path || "#" + mail : "";
+  Object.assign(after[lang] ||= {}, {mail: id || 0, mail_path: id ? path || "#" + id : ""});
+  displayMail();
+}
+function displayMail() {
+  const own = after[lang]?.mail, chosen = own ? after[lang] : after[""];
+  get("mail-path").textContent = chosen.mail ? chosen.mail_path : "";
+  get("mail-path").classList.toggle("hint", !own);
+  get("mail-clear").hidden = !own;
 }
 
 function badge(published) {
@@ -287,10 +385,14 @@ function fill(form) {
   stored = form;
   current = {id: form.id || 0, base: form.base || ""};
   const saved = Array.isArray(form.fields) ? {fields: form.fields} : form.fields || {};
-  for (const name of ["title", "key", "submit_label", "message", "mail_to", "redirect"]) settings[name].value = form[name] || "";
+  for (const name of ["title", "key", "mail_to"]) settings[name].value = form[name] || "";
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
   settings.stack.value = saved.stack || "medium";
-  setMail(form.mail, form.mail_path);
+  after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: form.mail || 0, mail_path: form.mail_path || "#" + form.mail}};
+  for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail_path: texts.mail_path || "#" + texts.mail};
+  // A new form starts with the texts that all languages fall back to.
+  if (!current.id) lang = "";
+  get("language").value = lang;
   const target = settings.target;
   target.replaceChildren(new Option(t("None"), ""));
   project.targets.forEach(entry => target.add(new Option(entry.label, entry.name)));
@@ -299,6 +401,7 @@ function fill(form) {
   get("target-row").hidden = target.options.length < 2;
   fields.replaceChildren();
   (Array.isArray(saved.fields) ? saved.fields : []).forEach(append);
+  displayTexts();
   dirty = ownKey = false;
   badge(form.published);
   listForms();
@@ -349,6 +452,10 @@ async function start() {
   project.types.forEach(type => { custom[type.name] = type; });
   get("setup").hidden = project.installed;
   get("captcha-open").hidden = !project.captcha?.editable;
+  get("language").replaceChildren(...project.languages.map(l => new Option(l.name + " (" + l.code + ")", l.default ? "" : l.code)));
+  if (!project.languages.some(l => l.code === lang)) lang = "";
+  get("language").value = lang;
+  get("language-row").hidden = project.languages.length < 2;
 }
 
 const mayLeave = async () => !dirty || await bridge("confirm", {title: t("Form builder"), message: t("Discard the unsaved changes?"), confirm_label: t("Discard")});
@@ -382,14 +489,17 @@ async function store(publish) {
   busy = true;
   buttons();
   try {
+    keep(settings, formTexts, after);
+    const {submit_label, message, redirect, mail = 0, mail_path = ""} = after[""], others = {};
+    for (const [language, texts] of Object.entries(after)) others[language] = texts.mail ? texts : {...texts, mail_path: ""};
     const form = {
-      key: settings.key.value.trim(), title: settings.title.value, submit_label: settings.submit_label.value, fields: definition(),
+      key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: translations(others),
       target: settings.target.value, entries: settings.entries.checked, mail, mail_to: settings.mail_to.value,
-      message: settings.message.value, redirect: settings.redirect.value, captcha: settings.captcha.checked,
+      message, redirect, captcha: settings.captcha.checked,
     };
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
     current = {id: answer.id, base: answer.base};
-    stored = {...form, ...answer, mail_path: get("mail-path").textContent};
+    stored = {...form, ...answer, mail_path};
     settings.key.value = answer.key;
     dirty = false;
     badge(answer.published);
@@ -420,7 +530,9 @@ get("search").oninput = listForms;
 get("new").onclick = async () => { await go(0); settings.title.focus(); };
 get("reload").onclick = async () => { if (await mayLeave()) { await start(); await go(current.id, true); } };
 get("discard").onclick = () => { notice(""); fill(stored); };
+get("language").onchange = () => speak(get("language").value);
 get("add").onclick = () => {
+  if (lang) speak(""); // the default language needs the label
   let i = 1;
   while (rows().some(row => row.elements.key.value === "field" + i)) i++;
   const row = append({kind: "text", name: "field" + i, label: ""});

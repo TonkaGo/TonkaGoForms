@@ -2,12 +2,14 @@ package forms
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -18,7 +20,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
-const maxBody = 256 << 10
+const maxBody = 512 << 10
 
 var objectKey = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
@@ -128,11 +130,38 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 		}
 		return out
 	}
+	languages, err := f.siteLanguages(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
-		"installed": installed, "forms": saved,
+		"installed": installed, "forms": saved, "languages": languages,
 		"captcha": f.captcha(r, access),
 		"types":   translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
 	}, nil
+}
+
+type language struct {
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	Default bool   `json:"default"`
+}
+
+// siteLanguages lists the active languages, the default one first.
+func (f *Forms) siteLanguages(ctx context.Context) ([]language, error) {
+	known, err := f.host.Languages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []language{}
+	for _, l := range known {
+		if l.IsDefault {
+			out = slices.Insert(out, 0, language{Code: l.Code, Name: l.Name, Default: true})
+		} else if l.Active {
+			out = append(out, language{Code: l.Code, Name: l.Name})
+		}
+	}
+	return out, nil
 }
 
 // complete tells whether the object classes have all fields of this version.
@@ -228,18 +257,29 @@ type document struct {
 	Title       string          `json:"title"`
 	SubmitLabel string          `json:"submit_label"`
 	Fields      json.RawMessage `json:"fields"`
+	// Translations is what differs in other languages.
+	Translations map[string]formTexts `json:"translations"`
 	delivery
 	Base      string `json:"base"`
 	Published bool   `json:"published"`
 	Publish   bool   `json:"publish,omitempty"`
 	// MailPath names the e-mail document for the editor.
 	MailPath string `json:"mail_path,omitempty"`
+	// Language is the language of the preview, "" for the default one.
+	Language string `json:"language,omitempty"`
 }
 
 func (d document) content() content {
 	steps := d.delivery
 	steps.Message, steps.Redirect, steps.MailTo = strings.TrimSpace(steps.Message), strings.TrimSpace(steps.Redirect), strings.TrimSpace(steps.MailTo)
-	return content{Title: strings.TrimSpace(d.Title), SubmitLabel: strings.TrimSpace(d.SubmitLabel), Fields: string(d.Fields), delivery: steps}
+	translations := map[string]formTexts{}
+	for language, texts := range d.Translations {
+		texts = formTexts{SubmitLabel: strings.TrimSpace(texts.SubmitLabel), Message: strings.TrimSpace(texts.Message), Redirect: strings.TrimSpace(texts.Redirect), Mail: texts.Mail}
+		if texts != (formTexts{}) {
+			translations[language] = texts
+		}
+	}
+	return content{Title: strings.TrimSpace(d.Title), SubmitLabel: strings.TrimSpace(d.SubmitLabel), Fields: string(d.Fields), Translations: translations, delivery: steps}
 }
 
 func (c content) fingerprint() string {
@@ -274,17 +314,24 @@ func (f *Forms) open(r *http.Request, access bundle.Access) (any, error) {
 		return nil, err
 	}
 	saved := readContent(state.Data)
-	mailPath := ""
-	if saved.Mail > 0 {
-		if page, err := f.host.GetDocument(r.Context(), access, saved.Mail); err == nil && page != nil {
-			mailPath = page.Path
+	mailPath := func(id int64) string {
+		if id > 0 {
+			if page, err := f.host.GetDocument(r.Context(), access, id); err == nil && page != nil {
+				return page.Path
+			}
 		}
+		return ""
+	}
+	base := saved.fingerprint()
+	for language, texts := range saved.Translations {
+		texts.MailPath = mailPath(texts.Mail)
+		saved.Translations[language] = texts
 	}
 	fields := json.RawMessage(saved.Fields)
 	if !json.Valid(fields) {
 		fields = json.RawMessage("[]")
 	}
-	return document{ID: id, Key: state.Key, MailPath: mailPath, Title: saved.Title, SubmitLabel: saved.SubmitLabel, delivery: saved.delivery, Fields: fields, Base: saved.fingerprint(), Published: state.Published}, nil
+	return document{ID: id, Key: state.Key, MailPath: mailPath(saved.Mail), Title: saved.Title, SubmitLabel: saved.SubmitLabel, Translations: saved.Translations, delivery: saved.delivery, Fields: fields, Base: base, Published: state.Published}, nil
 }
 
 // check validates the form and returns the preview as visitors will see it.
@@ -293,16 +340,17 @@ func (f *Forms) check(r *http.Request, _ bundle.Access) (any, error) {
 	if err := readJSON(r, &input); err != nil {
 		return nil, err
 	}
-	d, err := f.Definition("preview", string(input.Fields))
+	languages := f.languages(r.Context(), input.Language)
+	d, err := f.definition("preview", string(input.Fields), languages)
 	if err != nil {
 		return nil, err
 	}
-	if label := strings.TrimSpace(input.SubmitLabel); label != "" {
+	if label := input.content().in(languages).SubmitLabel; label != "" {
 		d.SubmitLabel(label)
 	}
 	html := d.Render(form.RenderState{
 		Preview: true, Emitted: map[string]bool{"js": true},
-		Locale: form.Locale{Language: r.Header.Get("X-Tonkago-Language")},
+		Locale: form.Locale{Language: cmp.Or(input.Language, r.Header.Get("X-Tonkago-Language"))},
 	})
 	return map[string]any{"html": string(html)}, nil
 }
@@ -333,12 +381,25 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	if next.Title == "" || len(next.Title) > 200 || len(next.SubmitLabel) > 100 || len(next.Message) > 500 || len(next.Redirect) > 300 || len(next.MailTo) > 1000 {
 		return nil, refuse(http.StatusUnprocessableEntity, "Enter a title and keep the texts short.")
 	}
+	if !validLanguages(next.Translations) {
+		return nil, refuse(http.StatusUnprocessableEntity, "A translation is too long or has an unknown language.")
+	}
 	if _, err := f.Definition("draft", next.Fields); err != nil {
 		return nil, err
 	}
-	if next.Mail != 0 {
+	mails := []int64{next.Mail}
+	for _, texts := range next.Translations {
+		if len(texts.SubmitLabel) > 100 || len(texts.Message) > 500 || len(texts.Redirect) > 300 {
+			return nil, refuse(http.StatusUnprocessableEntity, "A translation is too long or has an unknown language.")
+		}
+		mails = append(mails, texts.Mail)
+	}
+	for _, id := range mails {
+		if id == 0 {
+			continue
+		}
 		// Editors use only an e-mail document they may see themselves.
-		page, err := f.host.GetDocument(r.Context(), access, next.Mail)
+		page, err := f.host.GetDocument(r.Context(), access, id)
 		if err != nil && !errors.Is(err, bundle.ErrNotFound) && !errors.Is(err, bundle.ErrForbidden) {
 			return nil, err
 		}
@@ -346,8 +407,16 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 			return nil, refuse(http.StatusUnprocessableEntity, "Choose an e-mail document.")
 		}
 	}
-	if next.Target != "" || next.delivers() || input.Publish {
-		if _, err := f.build(next, Info{ID: input.ID, Key: input.Key, Title: next.Title}); err != nil {
+	// Each language can have its own page and e-mail, so all have to work.
+	versions := [][]string{nil}
+	for _, language := range slices.Sorted(maps.Keys(next.Translations)) {
+		versions = append(versions, []string{language})
+	}
+	for _, languages := range versions {
+		if next.Target == "" && !next.in(languages).delivers() && !input.Publish {
+			continue
+		}
+		if _, err := f.build(next, Info{ID: input.ID, Key: input.Key, Title: next.Title}, languages); err != nil {
 			var problem *Problem
 			if errors.As(err, &problem) {
 				return nil, err
@@ -428,7 +497,8 @@ func schema() bundle.Schema {
 			{"name":"mail","type":"number","title":"E-mail document (ID)"},
 			{"name":"mail_to","type":"input","title":"Recipients"},
 			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
-			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"}
+			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"},
+			{"name":"translations","type":"textarea","title":"Translations (JSON)"}
 		]}`),
 	}, {
 		Key: EntryClassKey, Name: "FormEntry", GroupName: "Forms", Icon: "inbox",

@@ -65,15 +65,20 @@ submissions by itself. Delete them when you no longer need them.
 
 ## Translate a form
 
-One form is enough for all languages. Saving a form adds its labels,
-placeholders, help texts, options, button text and messages to
-**Translations**, domain `forms`. Enter the other languages there. A label can
-be a plain text such as `Company` or a key such as `contact.company`.
+One form is enough for all languages. Choose the language at the bottom of the
+builder, as in the object editor. The marked texts then belong to this language:
+labels, placeholders, help texts, options, button text and messages. The
+**e-mail document** and the page after sending can differ too. Type, key, width
+and rules of a field apply to every language.
 
-- Several forms with the same text share one translation. Use a key when they need different ones.
-- A changed label is a new entry. The old one stays until you delete it.
-- An option keeps its original text as value in e-mails and submissions, only its display is translated.
-- The page and the e-mail document after sending apply to all languages.
+- An empty text shows the default language of the website. The input shows it in grey.
+- Languages with a fallback in the settings use its texts first.
+- An option is saved with its value in the default language. The page and the summary show the translation.
+- Drafts, versions and **Publish** include all languages.
+
+Texts without a translation in the form appear under **Translations**, domain
+`forms`, after saving. A translation there applies to all forms with the same
+text. A label can also be a key such as `contact.company`.
 
 ## Rules
 

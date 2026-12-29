@@ -56,6 +56,17 @@ body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
 .item-body output.is-other { color: var(--tonkago-color-danger); }
 .definition textarea { margin: var(--tonkago-space-2) 0; font: .76rem/1.5 var(--tonkago-font-mono); }
 
+/* Another language: its texts are marked, the options get a list of their own. */
+#language-row { display: inline-flex; align-items: center; gap: .25rem; }
+#language-row[hidden] { display: none; }
+#language-row .material-symbol { color: var(--tonkago-color-text-muted); font-size: 1.15rem; }
+#language { width: auto; min-height: 0; padding-block: .25rem; border-radius: var(--tonkago-radius-pill); }
+.is-translating [data-text] { padding-left: var(--tonkago-space-2); border-left: 3px solid var(--tonkago-color-primary); }
+.is-translated > label { display: none !important; }
+.options { display: grid; gap: var(--tonkago-space-2); }
+.options:empty { display: none; }
+#mail-path.hint { margin: 0; }
+
 /* The preview is a page of the website, so it stays light in dark mode. */
 .stage { position: sticky; top: 0; overflow: hidden; }
 .stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tonkago-space-3); padding: var(--tonkago-space-2) var(--tonkago-space-3); border-bottom: 1px solid var(--tonkago-color-border); }

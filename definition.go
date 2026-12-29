@@ -1,10 +1,12 @@
 package forms
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,7 +16,7 @@ import (
 )
 
 const (
-	maxSource  = 64 << 10
+	maxSource  = 256 << 10
 	maxFields  = 64
 	maxOptions = 100
 	maxLength  = 10000
@@ -38,6 +40,10 @@ type field struct {
 	Checks         []string  `json:"checks"`
 	// Width counts columns of 12, 0 is the whole row.
 	Width int `json:"width"`
+	// Translations has the texts by language.
+	Translations map[string]fieldTexts `json:"translations"`
+	// labels are the translated options, see in.
+	labels map[string]string
 }
 
 // layout is a field list with settings for the whole form. A plain list of
@@ -92,8 +98,12 @@ func Definition(name, source string) (*form.Definition, error) {
 }
 
 // Definition builds a form from an ordered field list, including the field
-// types and checks of the project.
+// types and checks of the project. It has the texts of the default language.
 func (f *Forms) Definition(name, source string) (*form.Definition, error) {
+	return f.definition(name, source, nil)
+}
+
+func (f *Forms) definition(name, source string, languages []string) (*form.Definition, error) {
 	if !formName.MatchString(name) {
 		return nil, errors.New("invalid form name")
 	}
@@ -110,7 +120,10 @@ func (f *Forms) Definition(name, source string) (*form.Definition, error) {
 	}
 	d := form.New(name).StackBelow(saved.Stack).TranslationDomain(translationDomain)
 	for i, entry := range fields {
-		if text := f.add(d, entry); text != "" {
+		if !validLanguages(entry.Translations) || slices.ContainsFunc(slices.Collect(maps.Values(entry.Translations)), fieldTexts.tooLong) {
+			return nil, &Problem{Field: i + 1, Text: "A translation is too long or has an unknown language."}
+		}
+		if text := f.add(d, entry.in(languages)); text != "" {
 			return nil, &Problem{Field: i + 1, Text: text}
 		}
 	}
@@ -152,6 +165,9 @@ func (f *Forms) add(d *form.Definition, entry field) string {
 	if needsChoices {
 		if choices, text = readChoices(entry.Options); text != "" {
 			return text
+		}
+		for i, c := range choices {
+			choices[i].Label = cmp.Or(entry.labels[c.Value], c.Label)
 		}
 	} else if len(entry.Options) > 0 {
 		return "This field type has no options."

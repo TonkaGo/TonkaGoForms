@@ -75,7 +75,7 @@ func TestEntriesAreSaved(t *testing.T) {
 	d, err := f.build(content{Title: "Tour", delivery: delivery{Entries: true}, Fields: `[
 		{"name":"name","kind":"text","label":"Name"},
 		{"name":"way","kind":"select","label":"Way","options":["Lake","Forest"]},
-		{"name":"news","kind":"checkbox","label":"News"}]`}, Info{ID: 3, Key: "tour", Title: "Tour"})
+		{"name":"news","kind":"checkbox","label":"News"}]`}, Info{ID: 3, Key: "tour", Title: "Tour"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

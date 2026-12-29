@@ -119,7 +119,7 @@ func (h *fakeHost) EachObject(context.Context, bundle.Access, bundle.ObjectQuery
 }
 func (h *fakeHost) GetDocument(_ context.Context, _ bundle.Access, id int64) (*bundle.Document, error) {
 	switch id {
-	case 40:
+	case 40, 44:
 		return &bundle.Document{ID: id, Type: "email", Path: "/emails/contact"}, nil
 	case 41:
 		return &bundle.Document{ID: id, Type: "document", Path: "/en"}, nil
@@ -146,6 +146,10 @@ func (h *fakeHost) SaveCaptcha(_ context.Context, _ bundle.Access, next bundle.C
 	}
 	h.captcha, h.captcha.SecretSet = next, next.Secret != ""
 	return nil
+}
+func (h *fakeHost) Languages(context.Context) ([]bundle.Language, error) {
+	return []bundle.Language{{Code: "en", Name: "English", Active: true}, {Code: "de", Name: "Deutsch", IsDefault: true, Active: true, Fallbacks: []string{"en"}},
+		{Code: "en_GB", Name: "British", Active: true, Fallbacks: []string{"en", "de", "fr"}}, {Code: "fr", Name: "Français"}}, nil
 }
 func (h *fakeHost) RemoveSchema(context.Context, bundle.Access, bundle.Schema) error { return nil }
 

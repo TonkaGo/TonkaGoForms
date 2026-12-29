@@ -3,6 +3,7 @@ package forms
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 )
@@ -11,15 +12,29 @@ import (
 // like the bundle.
 const translationDomain = "forms"
 
-// texts lists what visitors read, whether it is a plain text or a key.
-func (c content) texts() []string {
+// texts lists what visitors read, whether it is a plain text or a key. A text
+// that the form translates into all these languages is left out.
+func (c content) texts(languages []string) []string {
 	saved, _ := readLayout(c.Fields)
 	var out []string
-	for _, field := range saved.Fields {
-		out = append(out, field.Label, field.Placeholder, field.Help, field.PatternMessage)
-		out = append(out, field.Options...)
+	add := func(text string, translation func(language string) string) {
+		if len(languages) == 0 || slices.ContainsFunc(languages, func(l string) bool { return translation(l) == "" }) {
+			out = append(out, text)
+		}
 	}
-	return append(out, c.SubmitLabel, c.Message)
+	for _, field := range saved.Fields {
+		texts := field.Translations
+		add(field.Label, func(l string) string { return texts[l].Label })
+		add(field.Placeholder, func(l string) string { return texts[l].Placeholder })
+		add(field.Help, func(l string) string { return texts[l].Help })
+		add(field.PatternMessage, func(l string) string { return texts[l].PatternMessage })
+		for _, option := range field.Options {
+			add(option, func(l string) string { return texts[l].Options[option] })
+		}
+	}
+	add(c.SubmitLabel, func(l string) string { return c.Translations[l].SubmitLabel })
+	add(c.Message, func(l string) string { return c.Translations[l].Message })
+	return out
 }
 
 // registerTexts offers the texts under Translations. The form is saved
@@ -29,7 +44,17 @@ func (f *Forms) registerTexts(ctx context.Context, access bundle.Access, saved c
 	if !ok {
 		return
 	}
-	if err := host.RegisterTranslations(ctx, access, saved.texts()); err != nil {
+	known, err := f.siteLanguages(ctx)
+	var others []string
+	for _, l := range known {
+		if !l.Default {
+			others = append(others, l.Code)
+		}
+	}
+	if err == nil {
+		err = host.RegisterTranslations(ctx, access, saved.texts(others))
+	}
+	if err != nil {
 		slog.WarnContext(ctx, "form texts not registered for translation", "error", err)
 	}
 }
