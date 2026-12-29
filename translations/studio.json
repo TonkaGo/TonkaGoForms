@@ -152,7 +152,8 @@
     "The object classes for forms are missing or from an older version. Install them once. Until then you can download a definition.": "Die Objektklassen für Formulare fehlen oder stammen aus einer älteren Version. Installiere sie einmalig. Bis dahin kannst du eine Definition herunterladen.",
     "Language": "Sprache",
     "The marked texts belong to the language chosen below. An empty one shows the default language. All other settings apply to every language.": "Die markierten Texte gehören zur unten gewählten Sprache. Ein leerer zeigt die Standardsprache. Alle anderen Einstellungen gelten für jede Sprache.",
-    "A translation is too long or has an unknown language.": "Eine Übersetzung ist zu lang oder hat eine unbekannte Sprache."
+    "A translation is too long or has an unknown language.": "Eine Übersetzung ist zu lang oder hat eine unbekannte Sprache.",
+    "Set up CAPTCHA": "CAPTCHA einrichten"
   },
   "fr": {
     "Form builder": "Créateur de formulaires",
@@ -307,7 +308,8 @@
     "The object classes for forms are missing or from an older version. Install them once. Until then you can download a definition.": "Les classes d'objets des formulaires manquent ou datent d'une version antérieure. Installez-les une fois. D'ici là, vous pouvez télécharger une définition.",
     "Language": "Langue",
     "The marked texts belong to the language chosen below. An empty one shows the default language. All other settings apply to every language.": "Les textes marqués appartiennent à la langue choisie en bas. Un texte vide affiche la langue par défaut. Tous les autres réglages valent pour chaque langue.",
-    "A translation is too long or has an unknown language.": "Une traduction est trop longue ou a une langue inconnue."
+    "A translation is too long or has an unknown language.": "Une traduction est trop longue ou a une langue inconnue.",
+    "Set up CAPTCHA": "Configurer le CAPTCHA"
   },
   "it": {
     "Form builder": "Generatore di moduli",
@@ -462,7 +464,8 @@
     "The object classes for forms are missing or from an older version. Install them once. Until then you can download a definition.": "Le classi di oggetti per i moduli mancano o provengono da una versione precedente. Installale una volta. Fino ad allora puoi scaricare una definizione.",
     "Language": "Lingua",
     "The marked texts belong to the language chosen below. An empty one shows the default language. All other settings apply to every language.": "I testi contrassegnati appartengono alla lingua scelta in basso. Un testo vuoto mostra la lingua predefinita. Tutte le altre impostazioni valgono per ogni lingua.",
-    "A translation is too long or has an unknown language.": "Una traduzione è troppo lunga o ha una lingua sconosciuta."
+    "A translation is too long or has an unknown language.": "Una traduzione è troppo lunga o ha una lingua sconosciuta.",
+    "Set up CAPTCHA": "Configura il CAPTCHA"
   },
   "es": {
     "Form builder": "Creador de formularios",
@@ -617,6 +620,7 @@
     "The object classes for forms are missing or from an older version. Install them once. Until then you can download a definition.": "Faltan las clases de objetos de los formularios o son de una versión anterior. Instálalas una vez. Hasta entonces puedes descargar una definición.",
     "Language": "Idioma",
     "The marked texts belong to the language chosen below. An empty one shows the default language. All other settings apply to every language.": "Los textos marcados pertenecen al idioma elegido abajo. Un texto vacío muestra el idioma predeterminado. Los demás ajustes valen para todos los idiomas.",
-    "A translation is too long or has an unknown language.": "Una traducción es demasiado larga o tiene un idioma desconocido."
+    "A translation is too long or has an unknown language.": "Una traducción es demasiado larga o tiene un idioma desconocido.",
+    "Set up CAPTCHA": "Configurar el CAPTCHA"
   }
 }

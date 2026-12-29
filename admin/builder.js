@@ -419,7 +419,6 @@ function symbol(name) {
 
 function listForms() {
   const words = get("search").value.trim().toLowerCase();
-  get("count").textContent = project.forms.length || "";
   get("forms").replaceChildren(...project.forms.filter(form => form.title.toLowerCase().includes(words)).map(form => {
     const entry = document.createElement("div"), button = document.createElement("button"), remove = document.createElement("button");
     const label = document.createElement("span"), active = form.id === current.id;

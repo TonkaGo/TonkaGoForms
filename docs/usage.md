@@ -45,7 +45,6 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 | Action of the project | Runs a step that your [developer set up](project.md#actions). |
 | Message after sending | Appears above the form. |
 | Or continue on this page | Opens another page of your website, for example `/en/thanks`. |
-| Protect with CAPTCHA | Asks for the [CAPTCHA](#set-up-a-captcha). |
 
 To publish a form, choose a place for the submission: the CMS, an e-mail or an
 action of the project.
@@ -102,9 +101,9 @@ rule again.
 
 ## Set up a CAPTCHA
 
-Select **CAPTCHA** at the top right. You need the right to change system
-settings. The provider applies to all forms, each form switches it on under
-**After sending**.
+Open **Form settings** and select **Set up CAPTCHA**. You need the right to change system
+settings. The provider applies to all forms, each form switches it on with
+**Protect with CAPTCHA** in its **Form settings**.
 
 ![CAPTCHA settings with the provider and its keys](images/form-captcha.png)
 

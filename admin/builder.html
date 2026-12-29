@@ -11,13 +11,7 @@
 </head>
 <body class="plugin-page">
 <div class="settings-workspace">
-  <header class="page-bar">
-    <h1 class="sr-only">{{t "Form builder"}}</h1>
-    <div class="document-subnav">
-      <span class="document-subnav-item document-subnav-item-active"><span class="material-symbol" aria-hidden="true">dynamic_form</span><span class="document-subnav-label">{{t "Form builder"}}</span> <span id="count"></span></span>
-    </div>
-    <div class="page-bar-actions"><button type="button" class="is-small" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> CAPTCHA</button></div>
-  </header>
+  <h1 class="sr-only">{{t "Form builder"}}</h1>
   <main class="settings-workspace-main">
     <aside class="settings-workspace-list">
       <input type="search" id="search" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}">
@@ -52,6 +46,9 @@
                     </select>
                   </label>
                   <p class="hint">{{t "Below this width every field gets its own row. The width of the form counts, not the window."}}</p>
+                  <label class="checkbox"><input type="checkbox" name="captcha"> {{t "Protect with CAPTCHA"}}</label>
+                  <p class="hint" id="captcha-missing" hidden>{{t "No CAPTCHA is set up. This form would refuse every submission."}}</p>
+                  <div class="plugin-actions"><button type="button" class="is-small" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> {{t "Set up CAPTCHA"}}</button></div>
                 </div>
               </div>
               <div class="item" id="after">
@@ -76,8 +73,6 @@
                   <label id="target-row">{{t "Action of the project"}}<select name="target"></select></label>
                   <label data-text>{{t "Message after sending"}}<textarea name="message" maxlength="250" rows="2"></textarea></label>
                   <label data-text>{{t "Or continue on this page"}}<input name="redirect" maxlength="250" placeholder="/en/thanks" spellcheck="false"></label>
-                  <label class="checkbox"><input type="checkbox" name="captcha"> {{t "Protect with CAPTCHA"}}</label>
-                  <p class="hint" id="captcha-missing" hidden>{{t "No CAPTCHA is set up. This form would refuse every submission."}}</p>
                 </div>
               </div>
             </form>
