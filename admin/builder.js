@@ -251,6 +251,7 @@ function buttons() {
   get("name").textContent = settings.title.value.trim() || t("New form");
   get("unsaved").hidden = !dirty;
   get("mail-settings").hidden = !Object.values(after).some(texts => texts.mail);
+  get("captcha-open").hidden = !settings.captcha.checked || !project.captcha?.editable;
   get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
   get("steps").textContent = delivers() ? "" : t("not set");
 }
@@ -464,7 +465,6 @@ async function start() {
   project = await call("start");
   project.types.forEach(type => { custom[type.name] = type; });
   get("setup").hidden = project.installed;
-  get("captcha-open").hidden = !project.captcha?.editable;
   get("language").replaceChildren(...project.languages.map(l => new Option(l.name, l.code)));
   if (!project.languages.some(l => l.code === lang)) lang = "";
   showLanguage();
@@ -597,13 +597,12 @@ document.addEventListener("keydown", e => {
 const captcha = get("captcha").querySelector("form").elements;
 function captchaFields() {
   const provider = captcha.provider.value, saved = project.captcha;
-  get("captcha-keys").hidden = !provider;
   get("score").hidden = provider !== "recaptcha-v3";
   get("secret-hint").textContent = saved.secret_set && provider === saved.provider ? t("A secret key is stored. Leave this empty to keep it.") : "";
 }
 get("captcha-open").onclick = () => {
   const saved = project.captcha;
-  captcha.provider.value = saved.provider;
+  captcha.provider.value = saved.provider || "turnstile";
   captcha.site_key.value = saved.site_key;
   captcha.secret.value = "";
   captcha.min_score.value = saved.min_score || 0.5;

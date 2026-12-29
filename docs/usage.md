@@ -101,7 +101,7 @@ rule again.
 
 ## Set up a CAPTCHA
 
-Open **Form settings** and select **Set up CAPTCHA**. You need the right to change system
+Open **Form settings**, switch on **Protect with CAPTCHA** and select **Set up CAPTCHA**. You need the right to change system
 settings. The provider applies to all forms, each form switches it on with
 **Protect with CAPTCHA** in its **Form settings**.
 
@@ -109,7 +109,7 @@ settings. The provider applies to all forms, each form switches it on with
 
 1. Create a key for your domain at the provider.
 2. Choose the provider and enter the site key and the secret key.
-3. Save, switch on **Protect with CAPTCHA** in the form and publish it.
+3. Save and publish the form.
 4. Send the form once on your website. Only this proves that both keys are right.
 
 | Provider | Visitors see |
