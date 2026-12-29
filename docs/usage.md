@@ -23,6 +23,16 @@ last saved version.
 The preview comes from the server and shows the form as visitors get it. If
 something is wrong, it names the field and the reason.
 
+## Offer choices
+
+A selection list, a single choice and a multiple choice have one row per
+option. **Text** is what visitors see. **Key** is what the form saves, for
+example `half` for "Half board". Without a key the form saves the text.
+
+- **Add option** or Enter adds a row, the arrows change the order.
+- Paste a list with one option per line to add them all.
+- The key stays when you change the text after saving. Change a key only if no saved submission or action uses it.
+
 ## Place fields side by side
 
 Choose a **Width** for each field: 1/4, 1/3, 1/2, 2/3, 3/4 or 1/1. Fields share
@@ -36,7 +46,7 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 
 ## After sending
 
-![Steps after sending: save, e-mail, message and CAPTCHA](images/form-after.png)
+![Steps after sending: save, e-mail, message and next page](images/form-after.png)
 
 | Setting | What happens |
 |---|---|
@@ -70,9 +80,11 @@ labels, placeholders, help texts, options, button text and messages. The
 **e-mail document** and the page after sending can differ too. Type, key, width
 and rules of a field apply to every language.
 
+![The same form in German, with the texts of a selection list](images/form-languages.png)
+
 - An empty text shows the default language of the website. The input shows it in grey.
 - Languages with a fallback in the settings use its texts first.
-- An option has a key and a text. The key is saved and is the same in every language, the text is translated. An empty key takes the text. It stays when you change the text later. Paste a list to add one option per line.
+- The text of an [option](#offer-choices) is translated, its key is the same in every language.
 - Drafts, versions and **Publish** include all languages.
 
 Texts without a translation in the form appear under **Translations**, domain
@@ -101,9 +113,9 @@ rule again.
 
 ## Set up a CAPTCHA
 
-Open **Form settings**, switch on **Protect with CAPTCHA** and select **Set up CAPTCHA**. You need the right to change system
-settings. The provider applies to all forms, each form switches it on with
-**Protect with CAPTCHA** in its **Form settings**.
+Open **Form settings**, switch on **Protect with CAPTCHA** and select
+**Set up CAPTCHA**. You need the right to change system settings. The provider
+applies to all forms, each form has its own switch.
 
 ![CAPTCHA settings with the provider and its keys](images/form-captcha.png)
 

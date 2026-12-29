@@ -6,6 +6,7 @@ the CMS, send an e-mail or hand it to project code.
 ![Form builder with the list of forms, the fields and the preview](docs/images/form-builder.png)
 
 - All forms in one list, with drafts, versions, rights and trash.
+- One form for all languages, with the language switcher of the object editor.
 - Fields side by side on wide screens and below each other on phones.
 - Rules for length, numbers and format, with your own messages and a test field.
 - CAPTCHA from Cloudflare, Google or hCaptcha, set up in Studio.
@@ -14,10 +15,10 @@ the CMS, send an e-mail or hand it to project code.
 
 ## Installation
 
-Use Core v0.2.0-beta.28 or later.
+Use Core v1.0.0-rc.8 or later and Studio commit `e5641c2` or later.
 
 ```sh
-go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.1
+go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.2
 ```
 
 Create the bundle and register it with the [form brick](docs/brick.md):
@@ -40,6 +41,11 @@ database tables of its own.
 [Build a form](docs/usage.md) · [Set up a project](docs/project.md) · [Form brick](docs/brick.md) · [Core forms](https://tonkago.github.io/TonkaGoDocs/Core/forms/)
 
 ## Upgrade
+
+**From v1.0.0-rc.1:** Update Core and Studio first. Run `translations install`,
+then open **Form builder** and choose **Install** once. Your forms stay as they
+are. If you made one form per language, add the translations to one of them,
+choose it on the pages of all languages and delete the others.
 
 **From beta.3:** Open **Form builder** and choose **Install** once. This adds the
 new settings to the object class and creates the class for submissions. Your
