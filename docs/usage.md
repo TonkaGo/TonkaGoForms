@@ -65,7 +65,7 @@ submissions by itself. Delete them when you no longer need them.
 ## Translate a form
 
 One form is enough for all languages. Choose the language at the bottom of the
-builder, as in the object editor. The marked texts then belong to this language:
+builder, as in the object editor. Texts with the language code belong to it:
 labels, placeholders, help texts, options, button text and messages. The
 **e-mail document** and the page after sending can differ too. Type, key, width
 and rules of a field apply to every language.

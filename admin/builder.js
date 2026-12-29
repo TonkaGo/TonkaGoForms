@@ -54,7 +54,11 @@ function displayOptions(row) {
     const label = document.createElement("label"), input = document.createElement("input");
     Object.assign(input, {value: row.texts[lang]?.options?.[option] || "", placeholder: option, maxLength: 120});
     input.dataset.option = option;
-    label.append(option, input);
+    const caption = document.createElement("span"), code = document.createElement("span");
+    code.className = "hint";
+    code.dataset.code = "";
+    caption.append(option, code);
+    label.append(caption, input);
     return label;
   }));
 }
@@ -82,16 +86,26 @@ function speak(language) {
   rows().forEach(keepRow);
   keep(settings, formTexts, after);
   lang = language;
-  get("language").value = lang;
   displayTexts();
   show();
 }
 function displayTexts() {
-  document.querySelector(".builder").classList.toggle("is-translating", !!lang);
-  get("translating").hidden = !lang;
+  showLanguage();
   rows().forEach(row => { display(row.elements, fieldTexts, row.texts); displayOptions(row); });
   display(settings, formTexts, after);
   displayMail();
+  displayCode(document);
+}
+const defaultCode = () => project.languages.find(l => l.default)?.code || "";
+// displayCode names the language next to each text, as in the object editor.
+function displayCode(root) {
+  const code = project.languages.length > 1 ? " (" + (lang || defaultCode()).toUpperCase() + ")" : "";
+  root.querySelectorAll("[data-code]").forEach(mark => { mark.textContent = code; });
+}
+// showLanguage tells the picker of the Studio about a change from here.
+function showLanguage() {
+  get("language").value = lang || defaultCode();
+  get("language").dispatchEvent(new Event("change"));
 }
 // translations leaves out empty texts, the server falls back for them.
 function translations(texts) {
@@ -321,6 +335,7 @@ function append(f) {
   for (const name of ["min_length", "max_length", "min", "max", "pattern"]) el[name].value = f[name] ?? "";
   display(el, fieldTexts, row.texts);
   displayOptions(row);
+  displayCode(row);
   const preset = () => { const i = presets.findIndex(p => p[1] === el.pattern.value); el.preset.value = i < 0 ? "own" : i; };
   preset();
   el.preset.onchange = () => {
@@ -392,7 +407,6 @@ function fill(form) {
   for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail_path: texts.mail_path || "#" + texts.mail};
   // A new form starts with the texts that all languages fall back to.
   if (!current.id) lang = "";
-  get("language").value = lang;
   const target = settings.target;
   target.replaceChildren(new Option(t("None"), ""));
   project.targets.forEach(entry => target.add(new Option(entry.label, entry.name)));
@@ -451,9 +465,9 @@ async function start() {
   project.types.forEach(type => { custom[type.name] = type; });
   get("setup").hidden = project.installed;
   get("captcha-open").hidden = !project.captcha?.editable;
-  get("language").replaceChildren(...project.languages.map(l => new Option(l.name + " (" + l.code + ")", l.default ? "" : l.code)));
+  get("language").replaceChildren(...project.languages.map(l => new Option(l.name, l.code)));
   if (!project.languages.some(l => l.code === lang)) lang = "";
-  get("language").value = lang;
+  showLanguage();
   get("language-row").hidden = project.languages.length < 2;
 }
 
@@ -529,7 +543,10 @@ get("search").oninput = listForms;
 get("new").onclick = async () => { await go(0); settings.title.focus(); };
 get("reload").onclick = async () => { if (await mayLeave()) { await start(); await go(current.id, true); } };
 get("discard").onclick = () => { notice(""); fill(stored); };
-get("language").onchange = () => speak(get("language").value);
+get("language").onchange = () => {
+  const chosen = get("language").value, next = chosen === defaultCode() ? "" : chosen;
+  if (next !== lang) speak(next);
+};
 get("add").onclick = () => {
   if (lang) speak(""); // the default language needs the label
   let i = 1;

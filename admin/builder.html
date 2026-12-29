@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/admin/plugins/forms/builder.css">
   <script type="application/json" id="texts">{{.Texts}}</script>
   <script defer src="/admin/plugins/forms/builder.js"></script>
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 </head>
 <body class="plugin-page">
 <div class="settings-workspace">
@@ -28,7 +29,6 @@
         </section>
         <div class="builder">
           <section class="panel" aria-label="{{t "Structure"}}">
-            <p class="hint" id="translating" hidden>{{t "The marked texts belong to the language chosen below. An empty one shows the default language. All other settings apply to every language."}}</p>
             <form id="settings" autocomplete="off">
               <div class="item" id="general">
                 <div class="item-head">
@@ -37,7 +37,7 @@
                 <div class="item-body" hidden>
                   <label>{{t "Title"}}<input name="title" maxlength="120" required></label>
                   <label>{{t "Key"}}<input name="key" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*"></label>
-                  <label data-text>{{t "Button text"}}<input name="submit_label" maxlength="50"></label>
+                  <label><span>{{t "Button text"}}<span class="hint" data-code></span></span><input name="submit_label" maxlength="50"></label>
                   <label>{{t "Fields share a row from"}}
                     <select name="stack">
                       <option value="small">350 px</option>
@@ -58,8 +58,8 @@
                 <div class="item-body" hidden>
                   <label class="checkbox"><input type="checkbox" name="entries"> {{t "Save submissions in the CMS"}}</label>
                   <p class="hint">{{t "They are objects in the folder form-entries. Everyone who may view this folder can read them. Delete them when you no longer need them."}}</p>
-                  <div class="choice" data-text>
-                    <span>{{t "Send an e-mail"}}</span>
+                  <div class="choice">
+                    <span>{{t "Send an e-mail"}}<span class="hint" data-code></span></span>
                     <div class="plugin-actions">
                       <button type="button" class="is-small" id="mail-choose">{{t "Choose e-mail document"}}</button>
                       <span id="mail-path"></span>
@@ -71,8 +71,8 @@
                     <p class="hint">{{t "Separate addresses with commas. If empty, the address of the e-mail document applies. The placeholder all_fields shows all answers."}}</p>
                   </div>
                   <label id="target-row">{{t "Action of the project"}}<select name="target"></select></label>
-                  <label data-text>{{t "Message after sending"}}<textarea name="message" maxlength="250" rows="2"></textarea></label>
-                  <label data-text>{{t "Or continue on this page"}}<input name="redirect" maxlength="250" placeholder="/en/thanks" spellcheck="false"></label>
+                  <label><span>{{t "Message after sending"}}<span class="hint" data-code></span></span><textarea name="message" maxlength="250" rows="2"></textarea></label>
+                  <label><span>{{t "Or continue on this page"}}<span class="hint" data-code></span></span><input name="redirect" maxlength="250" placeholder="/en/thanks" spellcheck="false"></label>
                 </div>
               </div>
             </form>
@@ -115,7 +115,7 @@
     <div class="studio-action-info">
       <button type="button" class="document-footer-reload" id="reload" aria-label="{{t "Reload"}}" title="{{t "Reload"}}"><span class="material-symbol" aria-hidden="true">refresh</span></button>
       <strong id="name"></strong>
-      <label id="language-row" hidden><span class="material-symbol" aria-hidden="true">language</span><select id="language" aria-label="{{t "Language"}}" title="{{t "Language"}}"></select></label>
+      <span id="language-row" hidden><select id="language" data-studio-language="{{t "Language"}}" aria-label="{{t "Language"}}" data-search="{{t "Search by name or code (e.g. German, de_CH)?"}}" data-empty="{{t "No languages found."}}"></select></span>
       <span class="studio-pill" id="state" hidden></span>
       <span class="studio-pill is-primary" id="unsaved" hidden>{{t "Unsaved"}}</span>
     </div>
@@ -163,7 +163,7 @@
     </div>
     <div class="item-body" hidden>
       <div class="pair">
-        <label data-text>{{t "Label"}}<input name="label" required maxlength="80"></label>
+        <label><span>{{t "Label"}}<span class="hint" data-code></span></span><input name="label" required maxlength="80"></label>
         <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
       </div>
       <label>{{t "Type"}}<select name="kind"></select></label>
@@ -179,14 +179,14 @@
         </div>
       </div>
       <div class="group" data-for="options">
-        <label>{{t "One option per line"}}<textarea name="options" rows="3"></textarea></label>
-        <div class="options" data-text data-translate></div>
+        <label><span>{{t "One option per line"}}<span class="hint" data-code></span></span><textarea name="options" rows="3"></textarea></label>
+        <div class="options" data-translate></div>
       </div>
       <label class="checkbox"><input type="checkbox" name="required"> {{t "Required"}}</label>
       <details>
         <summary>{{t "Help and rules"}}</summary>
-        <label data-text>{{t "Help text"}}<input name="help" maxlength="250"></label>
-        <label data-text data-for="placeholder">{{t "Placeholder"}}<input name="placeholder" maxlength="120"></label>
+        <label><span>{{t "Help text"}}<span class="hint" data-code></span></span><input name="help" maxlength="250"></label>
+        <label data-for="placeholder"><span>{{t "Placeholder"}}<span class="hint" data-code></span></span><input name="placeholder" maxlength="120"></label>
         <div class="pair" data-for="length">
           <label>{{t "Minimum length"}}<input name="min_length" type="number" min="0" max="10000"></label>
           <label>{{t "Maximum length"}}<input name="max_length" type="number" min="0" max="10000"></label>
@@ -201,7 +201,7 @@
             <label>{{t "Regular expression"}}<input name="pattern" maxlength="300" spellcheck="false"></label>
           </div>
           <div class="group" data-pattern>
-            <label data-text>{{t "Message when it does not match"}}<input name="pattern_message" maxlength="120"></label>
+            <label><span>{{t "Message when it does not match"}}<span class="hint" data-code></span></span><input name="pattern_message" maxlength="120"></label>
             <label>{{t "Try a value"}}<input name="sample"><output></output></label>
           </div>
         </div>
