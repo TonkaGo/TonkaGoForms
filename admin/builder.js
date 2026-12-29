@@ -451,7 +451,7 @@ new ResizeObserver(() => {
 }).observe(get("preview"));
 get("mail-choose").onclick = async () => {
   try {
-    const picked = await bridge("select", {kinds: ["document"]});
+    const picked = await bridge("select", {kinds: ["document"], types: {document: ["email"]}});
     if (!picked) return;
     setMail(Number(picked.id), picked.path);
     touched();
