@@ -46,42 +46,66 @@ function display(elements, names, texts) {
     if (elements[name].dataset.studioReference) elements[name].dispatchEvent(new Event("change"));
   }
 }
-const optionsOf = row => row.elements.options.value.split("\n").map(s => s.trim()).filter(Boolean);
-// displayOptions lists every option with an input for its translation.
+// Each option keeps its texts by language. Without an own key its text is the
+// key, so the key of a new option follows while somebody types.
+const optionNodes = row => Array.from(row.querySelector("[data-options]").children);
+const optionKey = node => node.querySelector("[data-option-key]");
+const optionText = node => node.querySelector("[data-option-text]");
+const valueOf = node => optionKey(node).value.trim() || node.texts[""] || Object.values(node.texts).find(Boolean) || "";
+const filledOptions = row => optionNodes(row).filter(valueOf);
+function optionsOf(row) {
+  return filledOptions(row).map(node => {
+    const value = valueOf(node), label = node.texts[""] || value;
+    return label === value ? value : {value, label};
+  });
+}
+function addOption(row, texts = {}, key = "", after) {
+  const node = get("option").content.firstElementChild.cloneNode(true), text = optionText(node);
+  node.texts = texts;
+  optionKey(node).value = key;
+  text.value = texts[lang] || "";
+  node.querySelector("[data-drop]").onclick = () => { node.remove(); change(); };
+  node.querySelectorAll("[data-move]").forEach(button => button.onclick = () => {
+    if (button.dataset.move === "-1") node.previousElementSibling?.before(node);
+    else node.nextElementSibling?.after(node);
+    change();
+  });
+  node.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT") return;
+    e.preventDefault();
+    optionText(addOption(row, {}, "", node)).focus();
+    change();
+  });
+  // A pasted list becomes one option per line.
+  text.addEventListener("paste", e => {
+    const lines = e.clipboardData.getData("text").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (lines.length < 2) return;
+    e.preventDefault();
+    text.setRangeText(lines[0], text.selectionStart, text.selectionEnd, "end");
+    lines.slice(1).reduce((last, line) => addOption(row, {[lang]: line}, "", last), node);
+    change();
+  });
+  if (after) after.after(node); else row.querySelector("[data-options]").append(node);
+  return node;
+}
 function displayOptions(row) {
-  const list = row.querySelector("[data-translate]");
-  list.parentElement.classList.toggle("is-translated", !!lang);
-  list.replaceChildren(...(lang ? optionsOf(row) : []).map(option => {
-    const label = document.createElement("label"), input = document.createElement("input");
-    Object.assign(input, {value: row.texts[lang]?.options?.[option] || "", placeholder: option, maxLength: 120});
-    input.dataset.option = option;
-    const caption = document.createElement("span"), code = document.createElement("span");
-    code.className = "hint";
-    code.dataset.code = "";
-    caption.append(option, code);
-    label.append(caption, input);
-    return label;
-  }));
+  optionNodes(row).forEach(node => { optionText(node).value = node.texts[lang] || ""; });
+}
+// hintOptions shows what applies to an empty key or text.
+function hintOptions(row) {
+  const nodes = optionNodes(row);
+  nodes.forEach((node, i) => {
+    const value = valueOf(node);
+    optionKey(node).placeholder = value;
+    optionText(node).placeholder = lang && node.texts[""] || value;
+    node.querySelector("[data-move='-1']").disabled = i === 0;
+    node.querySelector("[data-move='1']").disabled = i === nodes.length - 1;
+  });
+  row.querySelector("[data-add-option]").disabled = nodes.length >= 100;
 }
 function keepRow(row) {
   keep(row.elements, fieldTexts, row.texts);
-  if (!lang) return;
-  const options = row.texts[lang].options = {};
-  row.querySelectorAll("[data-option]").forEach(input => { if (input.value.trim()) options[input.dataset.option] = input.value.trim(); });
-}
-// renameOptions keeps the translations when somebody corrects an option.
-function renameOptions(row) {
-  const before = row.options, now = optionsOf(row);
-  row.options = now;
-  if (before.length !== now.length) return;
-  before.forEach((old, i) => {
-    if (old === now[i] || now.includes(old)) return;
-    for (const texts of Object.values(row.texts)) {
-      if (!texts.options?.[old]) continue;
-      texts.options[now[i]] = texts.options[old];
-      delete texts.options[old];
-    }
-  });
+  optionNodes(row).forEach(node => { node.texts[lang] = optionText(node).value.trim(); });
 }
 function speak(language) {
   rows().forEach(keepRow);
@@ -192,7 +216,7 @@ function read(row) {
     others[language] = {
       label: entry.label, help: entry.help, placeholder: out.placeholder !== undefined || fits(kind, "placeholder") ? entry.placeholder : "",
       pattern_message: out.pattern ? entry.pattern_message : "",
-      options: Object.fromEntries((out.options || []).filter(option => entry.options?.[option]).map(option => [option, entry.options[option]])),
+      options: Object.fromEntries((out.options ? filledOptions(row) : []).filter(node => node.texts[language]).map(node => [valueOf(node), node.texts[language]])),
     };
   }
   const translated = translations(others);
@@ -226,6 +250,7 @@ function show() {
   get("add").disabled = list.length >= 64;
   get("field-count").textContent = list.length || "";
   json.value = JSON.stringify(definition(), null, 2);
+  list.forEach(hintOptions);
   refresh();
 }
 
@@ -314,7 +339,7 @@ function append(f) {
   const row = get("row").content.firstElementChild.cloneNode(true);
   const el = row.elements;
   row.texts = {"": Object.fromEntries(fieldTexts.map(name => [name, f[name] || ""]))};
-  for (const [language, texts] of Object.entries(f.translations || {})) row.texts[language] = {...texts, options: {...texts.options}};
+  for (const [language, texts] of Object.entries(f.translations || {})) row.texts[language] = {...texts};
   Object.entries(kinds).forEach(([value, label]) => el.kind.add(new Option(t(label), value)));
   Object.values(custom).forEach(type => el.kind.add(new Option(type.label, type.name)));
   if (![...el.kind.options].some(o => o.value === f.kind)) el.kind.add(new Option(f.kind, f.kind));
@@ -336,12 +361,15 @@ function append(f) {
   el.kind.value = f.kind;
   el.key.value = f.name;
   el.required.checked = !!f.required;
-  el.options.value = (f.options || []).join("\n");
-  row.options = optionsOf(row);
-  el.options.addEventListener("input", () => renameOptions(row));
+  for (const option of f.options?.length ? f.options : [""]) {
+    const {value, label} = option?.constructor === Object ? option : {value: option};
+    const key = String(value ?? ""), texts = {"": String(label || key)};
+    for (const [language, entry] of Object.entries(f.translations || {})) texts[language] = entry.options?.[key] || "";
+    addOption(row, texts, key);
+  }
+  row.querySelector("[data-add-option]").onclick = () => { optionText(addOption(row)).focus(); change(); };
   for (const name of ["min_length", "max_length", "min", "max", "pattern"]) el[name].value = f[name] ?? "";
   display(el, fieldTexts, row.texts);
-  displayOptions(row);
   displayCode(row);
   const preset = () => { const i = presets.findIndex(p => p[1] === el.pattern.value); el.preset.value = i < 0 ? "own" : i; };
   preset();
@@ -506,6 +534,8 @@ async function store(publish) {
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
     current = {id: answer.id, base: answer.base};
     stored = {...form, ...answer};
+    // Saved answers refer to the key, it stays when the text changes.
+    rows().forEach(row => filledOptions(row).forEach(node => { optionKey(node).value = valueOf(node); }));
     settings.key.value = answer.key;
     dirty = false;
     badge(answer.published);
@@ -626,7 +656,7 @@ get("load").onclick = () => {
     settings.stack.value = ["small", "large"].includes(loaded.stack) ? loaded.stack : "medium";
     fields.replaceChildren();
     data.forEach(f => append({...f, name: String(f.name ?? ""), kind: String(f.kind ?? "text"), label: String(f.label ?? ""), width: widths[f.width] ? f.width : 12,
-      options: Array.isArray(f.options) ? f.options.map(String) : [], checks: Array.isArray(f.checks) ? f.checks.map(String) : []}));
+      options: Array.isArray(f.options) ? f.options : [], checks: Array.isArray(f.checks) ? f.checks.map(String) : []}));
     change();
   } catch { get("problem").textContent = t("The definition is not a valid field list."); get("problem").hidden = false; }
 };

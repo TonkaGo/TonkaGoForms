@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -30,7 +31,7 @@ type field struct {
 	Required       bool      `json:"required"`
 	Help           string    `json:"help"`
 	Placeholder    string    `json:"placeholder"`
-	Options        []string  `json:"options"`
+	Options        []option  `json:"options"`
 	MinLength      int       `json:"min_length"`
 	MaxLength      int       `json:"max_length"`
 	Min            *float64  `json:"min"`
@@ -44,6 +45,26 @@ type field struct {
 	Translations map[string]fieldTexts `json:"translations"`
 	// labels are the translated options, see in.
 	labels map[string]string
+}
+
+// option is one choice of a field. The value is saved, the label is shown. In
+// JSON a plain text is both.
+type option struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+func (o *option) UnmarshalJSON(data []byte) error {
+	if json.Unmarshal(data, &o.Value) == nil {
+		o.Label = o.Value
+		return nil
+	}
+	type plain option
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	err := decoder.Decode((*plain)(o))
+	o.Label = cmp.Or(strings.TrimSpace(o.Label), o.Value)
+	return err
 }
 
 // layout is a field list with settings for the whole form. A plain list of
@@ -208,17 +229,17 @@ func (f *Forms) add(d *form.Definition, entry field) string {
 	return ""
 }
 
-func readChoices(values []string) ([]form.Choice, string) {
-	if len(values) == 0 || len(values) > maxOptions {
+func readChoices(options []option) ([]form.Choice, string) {
+	if len(options) == 0 || len(options) > maxOptions {
 		return nil, "Enter 1 to 100 options."
 	}
-	choices := make([]form.Choice, 0, len(values))
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if value == "" || len(value) > 180 || slices.ContainsFunc(choices, func(c form.Choice) bool { return c.Value == value }) {
+	choices := make([]form.Choice, 0, len(options))
+	for _, o := range options {
+		value := strings.TrimSpace(o.Value)
+		if value == "" || len(value) > 180 || len(o.Label) > 180 || slices.ContainsFunc(choices, func(c form.Choice) bool { return c.Value == value }) {
 			return nil, "An option is empty, too long or listed twice."
 		}
-		choices = append(choices, form.Choice{Value: value, Label: value})
+		choices = append(choices, form.Choice{Value: value, Label: o.Label})
 	}
 	return choices, ""
 }

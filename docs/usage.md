@@ -72,7 +72,7 @@ and rules of a field apply to every language.
 
 - An empty text shows the default language of the website. The input shows it in grey.
 - Languages with a fallback in the settings use its texts first.
-- An option is saved with its value in the default language. The page and the summary show the translation.
+- An option has a key and a text. The key is saved and is the same in every language, the text is translated. An empty key takes the text. It stays when you change the text later. Paste a list to add one option per line.
 - Drafts, versions and **Publish** include all languages.
 
 Texts without a translation in the form appear under **Translations**, domain

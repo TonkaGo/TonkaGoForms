@@ -55,13 +55,13 @@ body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
 .item-body output.is-other { color: var(--tonkago-color-danger); }
 .definition textarea { margin: var(--tonkago-space-2) 0; font: .76rem/1.5 var(--tonkago-font-mono); }
 
-/* In another language the options get a list with one text each. */
 #language-row[hidden] { display: none; }
 #language-row { min-width: 0; }
 .item-body [data-code] { margin: 0; font-size: inherit; font-weight: 400; }
-.is-translated > label { display: none !important; }
-.options { display: grid; gap: var(--tonkago-space-2); }
-.options:empty { display: none; }
+.options { display: grid; gap: var(--tonkago-space-1); }
+.option { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) repeat(3, 1.4rem); align-items: center; gap: .25rem; }
+.option .item-tool { width: 1.4rem; }
+.option-head { color: var(--tonkago-color-text-muted); font-size: .8rem; font-weight: 600; }
 
 /* The preview is a page of the website, so it stays light in dark mode. */
 .stage { position: sticky; top: 0; overflow: hidden; }

@@ -110,3 +110,28 @@ func TestPageAfterSending(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionKeys(t *testing.T) {
+	const source = `[{"name":"a","kind":"radio","label":"A","options":[{"value":"ms","label":"Frau"},"Herr",{"value":"x"}],"translations":{"en":{"options":{"ms":"Ms"}}}}]`
+	f, _ := testForms(t)
+	for language, want := range map[string]string{"": "Frau", "en": "Ms"} {
+		d, err := f.definition("x", source, []string{language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		html := string(d.Render(form.RenderState{}))
+		for _, text := range []string{`value="ms"`, want, `value="Herr"`, `value="x"`} {
+			if !strings.Contains(html, text) {
+				t.Errorf("%q: %q is missing in %s", language, text, html)
+			}
+		}
+	}
+	if texts := (content{Fields: source}).texts([]string{"en"}); slices.Contains(texts, "Frau") || slices.Contains(texts, "ms") || !slices.Contains(texts, "Herr") {
+		t.Errorf("texts = %q", texts)
+	}
+	for _, options := range []string{`{"value":"a"},{"value":"a","label":"B"}`, `{"label":"B"}`, `{"value":"a","other":1}`, `1`} {
+		if _, err := f.Definition("x", `[{"name":"a","kind":"radio","label":"A","options":[`+options+`]}]`); err == nil {
+			t.Errorf("accepted %s", options)
+		}
+	}
+}

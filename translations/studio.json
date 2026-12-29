@@ -14,7 +14,6 @@
     "Remove": "Entfernen",
     "Key": "Schlüssel",
     "Label": "Beschriftung",
-    "One option per line": "Eine Option pro Zeile",
     "Required": "Pflichtfeld",
     "Save forms in the CMS": "Formulare im CMS speichern",
     "Install": "Installieren",
@@ -153,7 +152,8 @@
     "Set up CAPTCHA": "CAPTCHA einrichten",
     "Search by name or code (e.g. German, de_CH)?": "Suche nach Name oder Code (z. B. Deutsch, de_CH)?",
     "No languages found.": "Keine Sprachen gefunden.",
-    "Choose a page of the website.": "Wähle eine Seite der Website."
+    "Choose a page of the website.": "Wähle eine Seite der Website.",
+    "Add option": "Option hinzufügen"
   },
   "fr": {
     "Form builder": "Créateur de formulaires",
@@ -170,7 +170,6 @@
     "Remove": "Supprimer",
     "Key": "Clé",
     "Label": "Libellé",
-    "One option per line": "Une option par ligne",
     "Required": "Obligatoire",
     "Save forms in the CMS": "Enregistrer les formulaires dans le CMS",
     "Install": "Installer",
@@ -309,7 +308,8 @@
     "Set up CAPTCHA": "Configurer le CAPTCHA",
     "Search by name or code (e.g. German, de_CH)?": "Rechercher par nom ou code (p. ex. Allemand, de_CH)?",
     "No languages found.": "Aucune langue trouvée.",
-    "Choose a page of the website.": "Choisissez une page du site."
+    "Choose a page of the website.": "Choisissez une page du site.",
+    "Add option": "Ajouter une option"
   },
   "it": {
     "Form builder": "Generatore di moduli",
@@ -326,7 +326,6 @@
     "Remove": "Rimuovi",
     "Key": "Chiave",
     "Label": "Etichetta",
-    "One option per line": "Una opzione per riga",
     "Required": "Obbligatorio",
     "Save forms in the CMS": "Salva i moduli nel CMS",
     "Install": "Installa",
@@ -465,7 +464,8 @@
     "Set up CAPTCHA": "Configura il CAPTCHA",
     "Search by name or code (e.g. German, de_CH)?": "Cerca per nome o codice (es. Tedesco, de_CH)?",
     "No languages found.": "Nessuna lingua trovata.",
-    "Choose a page of the website.": "Scegli una pagina del sito."
+    "Choose a page of the website.": "Scegli una pagina del sito.",
+    "Add option": "Aggiungi opzione"
   },
   "es": {
     "Form builder": "Creador de formularios",
@@ -482,7 +482,6 @@
     "Remove": "Eliminar",
     "Key": "Clave",
     "Label": "Etiqueta",
-    "One option per line": "Una opción por línea",
     "Required": "Obligatorio",
     "Save forms in the CMS": "Guardar formularios en el CMS",
     "Install": "Instalar",
@@ -621,6 +620,7 @@
     "Set up CAPTCHA": "Configurar el CAPTCHA",
     "Search by name or code (e.g. German, de_CH)?": "Buscar por nombre o código (p. ej. Alemán, de_CH)?",
     "No languages found.": "No se encontraron idiomas.",
-    "Choose a page of the website.": "Elige una página del sitio."
+    "Choose a page of the website.": "Elige una página del sitio.",
+    "Add option": "Añadir opción"
   }
 }

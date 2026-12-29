@@ -29,7 +29,7 @@ func (c content) texts(languages []string) []string {
 		add(field.Help, func(l string) string { return texts[l].Help })
 		add(field.PatternMessage, func(l string) string { return texts[l].PatternMessage })
 		for _, option := range field.Options {
-			add(option, func(l string) string { return texts[l].Options[option] })
+			add(option.Label, func(l string) string { return texts[l].Options[option.Value] })
 		}
 	}
 	add(c.SubmitLabel, func(l string) string { return c.Translations[l].SubmitLabel })

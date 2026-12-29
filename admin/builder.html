@@ -150,6 +150,15 @@
     </div>
   </form>
 </dialog>
+<template id="option">
+  <div class="option">
+    <input data-option-key maxlength="120" spellcheck="false" aria-label="{{t "Key"}}">
+    <input data-option-text maxlength="120" aria-label="{{t "Text"}}">
+    <button type="button" class="item-tool" data-move="-1" aria-label="{{t "Move up"}}" title="{{t "Move up"}}">↑</button>
+    <button type="button" class="item-tool" data-move="1" aria-label="{{t "Move down"}}" title="{{t "Move down"}}">↓</button>
+    <button type="button" class="item-tool" data-drop aria-label="{{t "Remove"}}" title="{{t "Remove"}}">×</button>
+  </div>
+</template>
 <template id="row">
   <fieldset class="item">
     <div class="item-head">
@@ -177,8 +186,11 @@
         </div>
       </div>
       <div class="group" data-for="options">
-        <label><span>{{t "One option per line"}}<span class="hint" data-code></span></span><textarea name="options" rows="3"></textarea></label>
-        <div class="options" data-translate></div>
+        <div class="options">
+          <div class="option option-head"><span>{{t "Key"}}</span><span>{{t "Text"}}<span class="hint" data-code></span></span></div>
+          <div class="options" data-options></div>
+        </div>
+        <button type="button" class="is-small" data-add-option>{{t "Add option"}}</button>
       </div>
       <label class="checkbox"><input type="checkbox" name="required"> {{t "Required"}}</label>
       <details>
