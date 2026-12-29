@@ -23,6 +23,16 @@ last saved version.
 The preview comes from the server and shows the form as visitors get it. If
 something is wrong, it names the field and the reason.
 
+## Offer choices
+
+A selection list, a single choice and a multiple choice have one row per
+option. **Text** is what visitors see. **Key** is what the form saves, for
+example `half` for "Half board". Without a key the form saves the text.
+
+- **Add option** or Enter adds a row, the arrows change the order.
+- Paste a list with one option per line to add them all.
+- The key stays when you change the text after saving. Change a key only if no saved submission or action uses it.
+
 ## Place fields side by side
 
 Choose a **Width** for each field: 1/4, 1/3, 1/2, 2/3, 3/4 or 1/1. Fields share
@@ -36,16 +46,15 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 
 ## After sending
 
-![Steps after sending: save, e-mail, message and CAPTCHA](images/form-after.png)
+![Steps after sending: save, e-mail, message and next page](images/form-after.png)
 
 | Setting | What happens |
 |---|---|
 | Save submissions in the CMS | Each submission becomes an object in `/form-entries`, in a folder for this form. |
-| Send an e-mail | Sends the chosen e-mail document. Enter up to 10 recipients or leave the field empty to use the address of the document. |
+| Send an e-mail | Sends the chosen e-mail document. Drag it from the tree onto the field or select it. Enter up to 10 recipients or leave the field empty to use the address of the document. |
 | Action of the project | Runs a step that your [developer set up](project.md#actions). |
 | Message after sending | Appears above the form. |
-| Or continue on this page | Opens another page of your website, for example `/en/thanks`. |
-| Protect with CAPTCHA | Asks for the [CAPTCHA](#set-up-a-captcha). |
+| Or continue on this page | Opens another page of your website. Drag it from the tree onto the field or select it. The address follows when the page moves. Visitors see the message instead while the page is not published. |
 
 To publish a form, choose a place for the submission: the CMS, an e-mail or an
 action of the project.
@@ -62,6 +71,25 @@ submissions by itself. Delete them when you no longer need them.
 
 > Everyone who may publish objects in `/forms` decides where submissions go,
 > including the recipients. Give this right only to people you trust with the answers.
+
+## Translate a form
+
+One form is enough for all languages. Choose the language at the bottom of the
+builder, as in the object editor. Texts with the language code belong to it:
+labels, placeholders, help texts, options, button text and messages. The
+**e-mail document** and the page after sending can differ too. Type, key, width
+and rules of a field apply to every language.
+
+![The same form in German, with the texts of a selection list](images/form-languages.png)
+
+- An empty text shows the default language of the website. The input shows it in grey.
+- Languages with a fallback in the settings use its texts first.
+- The text of an [option](#offer-choices) is translated, its key is the same in every language.
+- Drafts, versions and **Publish** include all languages.
+
+Texts without a translation in the form appear under **Translations**, domain
+`forms`, after saving. A translation there applies to all forms with the same
+text. A label can also be a key such as `contact.company`.
 
 ## Rules
 
@@ -85,15 +113,15 @@ rule again.
 
 ## Set up a CAPTCHA
 
-Select **CAPTCHA** at the top right. You need the right to change system
-settings. The provider applies to all forms, each form switches it on under
-**After sending**.
+Open **Form settings**, switch on **Protect with CAPTCHA** and select
+**Set up CAPTCHA**. You need the right to change system settings. The provider
+applies to all forms, each form has its own switch.
 
 ![CAPTCHA settings with the provider and its keys](images/form-captcha.png)
 
 1. Create a key for your domain at the provider.
 2. Choose the provider and enter the site key and the secret key.
-3. Save, switch on **Protect with CAPTCHA** in the form and publish it.
+3. Save and publish the form.
 4. Send the form once on your website. Only this proves that both keys are right.
 
 | Provider | Visitors see |

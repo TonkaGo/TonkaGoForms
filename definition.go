@@ -1,10 +1,13 @@
 package forms
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,7 +17,7 @@ import (
 )
 
 const (
-	maxSource  = 64 << 10
+	maxSource  = 256 << 10
 	maxFields  = 64
 	maxOptions = 100
 	maxLength  = 10000
@@ -28,7 +31,7 @@ type field struct {
 	Required       bool      `json:"required"`
 	Help           string    `json:"help"`
 	Placeholder    string    `json:"placeholder"`
-	Options        []string  `json:"options"`
+	Options        []option  `json:"options"`
 	MinLength      int       `json:"min_length"`
 	MaxLength      int       `json:"max_length"`
 	Min            *float64  `json:"min"`
@@ -38,6 +41,30 @@ type field struct {
 	Checks         []string  `json:"checks"`
 	// Width counts columns of 12, 0 is the whole row.
 	Width int `json:"width"`
+	// Translations has the texts by language.
+	Translations map[string]fieldTexts `json:"translations"`
+	// labels are the translated options, see in.
+	labels map[string]string
+}
+
+// option is one choice of a field. The value is saved, the label is shown. In
+// JSON a plain text is both.
+type option struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+func (o *option) UnmarshalJSON(data []byte) error {
+	if json.Unmarshal(data, &o.Value) == nil {
+		o.Label = o.Value
+		return nil
+	}
+	type plain option
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	err := decoder.Decode((*plain)(o))
+	o.Label = cmp.Or(strings.TrimSpace(o.Label), o.Value)
+	return err
 }
 
 // layout is a field list with settings for the whole form. A plain list of
@@ -92,8 +119,12 @@ func Definition(name, source string) (*form.Definition, error) {
 }
 
 // Definition builds a form from an ordered field list, including the field
-// types and checks of the project.
+// types and checks of the project. It has the texts of the default language.
 func (f *Forms) Definition(name, source string) (*form.Definition, error) {
+	return f.definition(name, source, nil)
+}
+
+func (f *Forms) definition(name, source string, languages []string) (*form.Definition, error) {
 	if !formName.MatchString(name) {
 		return nil, errors.New("invalid form name")
 	}
@@ -108,9 +139,12 @@ func (f *Forms) Definition(name, source string) (*form.Definition, error) {
 	if len(fields) == 0 || len(fields) > maxFields {
 		return nil, &Problem{Text: "A form needs 1 to 64 fields."}
 	}
-	d := form.New(name).StackBelow(saved.Stack)
+	d := form.New(name).StackBelow(saved.Stack).TranslationDomain(translationDomain)
 	for i, entry := range fields {
-		if text := f.add(d, entry); text != "" {
+		if !validLanguages(entry.Translations) || slices.ContainsFunc(slices.Collect(maps.Values(entry.Translations)), fieldTexts.tooLong) {
+			return nil, &Problem{Field: i + 1, Text: "A translation is too long or has an unknown language."}
+		}
+		if text := f.add(d, entry.in(languages)); text != "" {
 			return nil, &Problem{Field: i + 1, Text: text}
 		}
 	}
@@ -153,6 +187,9 @@ func (f *Forms) add(d *form.Definition, entry field) string {
 		if choices, text = readChoices(entry.Options); text != "" {
 			return text
 		}
+		for i, c := range choices {
+			choices[i].Label = cmp.Or(entry.labels[c.Value], c.Label)
+		}
 	} else if len(entry.Options) > 0 {
 		return "This field type has no options."
 	}
@@ -192,17 +229,17 @@ func (f *Forms) add(d *form.Definition, entry field) string {
 	return ""
 }
 
-func readChoices(values []string) ([]form.Choice, string) {
-	if len(values) == 0 || len(values) > maxOptions {
+func readChoices(options []option) ([]form.Choice, string) {
+	if len(options) == 0 || len(options) > maxOptions {
 		return nil, "Enter 1 to 100 options."
 	}
-	choices := make([]form.Choice, 0, len(values))
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if value == "" || len(value) > 180 || slices.ContainsFunc(choices, func(c form.Choice) bool { return c.Value == value }) {
+	choices := make([]form.Choice, 0, len(options))
+	for _, o := range options {
+		value := strings.TrimSpace(o.Value)
+		if value == "" || len(value) > 180 || len(o.Label) > 180 || slices.ContainsFunc(choices, func(c form.Choice) bool { return c.Value == value }) {
 			return nil, "An option is empty, too long or listed twice."
 		}
-		choices = append(choices, form.Choice{Value: value, Label: value})
+		choices = append(choices, form.Choice{Value: value, Label: o.Label})
 	}
 	return choices, ""
 }

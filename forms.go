@@ -4,6 +4,7 @@ package forms
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -155,21 +156,33 @@ type content struct {
 	Title       string `json:"title"`
 	SubmitLabel string `json:"submit_label"`
 	Fields      string `json:"fields"`
+	// Translations has the texts and the e-mail document by language.
+	Translations map[string]formTexts `json:"translations,omitempty"`
 	delivery
 }
 
 func readContent(data map[string]any) content {
 	text := func(name string) string { value, _ := data[name].(string); return value }
-	return content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
+	out := content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
+	if saved := text("translations"); saved != "" && json.Unmarshal([]byte(saved), &out.Translations) != nil {
+		out.Translations = nil // changed by hand, the form still works
+	}
+	return out
 }
 
 func (c content) data() map[string]any {
 	data := c.delivery.data()
 	data["title"], data["submit_label"], data["fields"] = c.Title, c.SubmitLabel, c.Fields
+	data["translations"] = ""
+	if len(c.Translations) > 0 {
+		saved, _ := json.Marshal(c.Translations) // only texts and numbers
+		data["translations"] = string(saved)
+	}
 	return data
 }
 
-// Load returns the published form with its target. Use it for GET and POST:
+// Load returns the published form with its target, in the language of the page
+// when ctx is the context of a controller. Use it for GET and POST:
 //
 //	d, err := builder.Load(c, id)
 //	if err != nil { return err }
@@ -191,12 +204,20 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 		return nil, ErrUnavailable
 	}
 	saved := readContent(object.Data)
-	return f.build(saved, Info{ID: object.ID, Key: object.Key, Title: saved.Title})
+	var languages []string
+	if saved.translated() {
+		languages = f.languages(ctx, pageLanguage(ctx))
+	}
+	return f.build(ctx, saved, Info{ID: object.ID, Key: object.Key, Title: saved.Title}, languages)
 }
 
 // build creates the form and applies its target.
-func (f *Forms) build(saved content, info Info) (d *form.Definition, err error) {
-	d, err = f.Definition(fmt.Sprintf("form-%d", info.ID), saved.Fields)
+func (f *Forms) build(ctx context.Context, saved content, info Info, languages []string) (d *form.Definition, err error) {
+	saved = saved.in(languages)
+	if id, ok := pageID(saved.Redirect); ok {
+		saved.Redirect = f.pageAddress(ctx, id)
+	}
+	d, err = f.definition(fmt.Sprintf("form-%d", info.ID), saved.Fields, languages)
 	if err != nil {
 		return nil, err
 	}

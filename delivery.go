@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/mail"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,7 +35,8 @@ type delivery struct {
 	// Without recipients the mail goes to the address of the document.
 	Mail   int64  `json:"mail"`
 	MailTo string `json:"mail_to"`
-	// Message or Redirect is what the visitor sees after sending.
+	// Message or Redirect is what the visitor sees after sending. Redirect
+	// is the ID of a page or a path.
 	Message  string `json:"message"`
 	Redirect string `json:"redirect"`
 	// Captcha asks for the CAPTCHA of the website.
@@ -79,6 +81,31 @@ func (d delivery) recipients() ([]string, bool) {
 		out = append(out, address)
 	}
 	return out, len(out) <= maxRecipients
+}
+
+// pageID reads a page after sending that is stored as a document ID.
+func pageID(redirect string) (int64, bool) {
+	id, err := strconv.ParseInt(redirect, 10, 64)
+	return id, err == nil && id > 0
+}
+
+// pageAddress is the current address of a page. Without a published page the
+// visitor stays on the form and sees the message.
+func (f *Forms) pageAddress(ctx context.Context, id int64) string {
+	host, ok := f.host.(bundle.DocumentURLHost)
+	if !ok {
+		return ""
+	}
+	access := f.host.SystemAccess("page after sending")
+	page, err := f.host.GetDocument(ctx, access, id)
+	if err == nil && page != nil && page.Published {
+		var address string
+		if address, err = host.DocumentURL(ctx, access, id, false); err == nil && address != "" {
+			return address
+		}
+	}
+	slog.WarnContext(ctx, "page after sending not available", "document", id, "error", err)
+	return ""
 }
 
 // deliver adds the chosen steps to the form.

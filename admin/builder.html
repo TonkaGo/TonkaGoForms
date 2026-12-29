@@ -8,16 +8,11 @@
   <link rel="stylesheet" href="/admin/plugins/forms/builder.css">
   <script type="application/json" id="texts">{{.Texts}}</script>
   <script defer src="/admin/plugins/forms/builder.js"></script>
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 </head>
 <body class="plugin-page">
 <div class="settings-workspace">
-  <header class="page-bar">
-    <h1 class="sr-only">{{t "Form builder"}}</h1>
-    <div class="document-subnav">
-      <span class="document-subnav-item document-subnav-item-active"><span class="material-symbol" aria-hidden="true">dynamic_form</span><span class="document-subnav-label">{{t "Form builder"}}</span> <span id="count"></span></span>
-    </div>
-    <div class="page-bar-actions"><button type="button" class="is-small" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> CAPTCHA</button></div>
-  </header>
+  <h1 class="sr-only">{{t "Form builder"}}</h1>
   <main class="settings-workspace-main">
     <aside class="settings-workspace-list">
       <input type="search" id="search" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}">
@@ -42,7 +37,7 @@
                 <div class="item-body" hidden>
                   <label>{{t "Title"}}<input name="title" maxlength="120" required></label>
                   <label>{{t "Key"}}<input name="key" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*"></label>
-                  <label>{{t "Button text"}}<input name="submit_label" maxlength="50"></label>
+                  <label><span>{{t "Button text"}}<span class="hint" data-code></span></span><input name="submit_label" maxlength="50"></label>
                   <label>{{t "Fields share a row from"}}
                     <select name="stack">
                       <option value="small">350 px</option>
@@ -51,6 +46,9 @@
                     </select>
                   </label>
                   <p class="hint">{{t "Below this width every field gets its own row. The width of the form counts, not the window."}}</p>
+                  <label class="checkbox"><input type="checkbox" name="captcha"> {{t "Protect with CAPTCHA"}}</label>
+                  <p class="hint" id="captcha-missing" hidden>{{t "No CAPTCHA is set up. This form would refuse every submission."}}</p>
+                  <div class="plugin-actions"><button type="button" class="is-small" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> {{t "Set up CAPTCHA"}}</button></div>
                 </div>
               </div>
               <div class="item" id="after">
@@ -61,22 +59,19 @@
                   <label class="checkbox"><input type="checkbox" name="entries"> {{t "Save submissions in the CMS"}}</label>
                   <p class="hint">{{t "They are objects in the folder form-entries. Everyone who may view this folder can read them. Delete them when you no longer need them."}}</p>
                   <div class="choice">
-                    <span>{{t "Send an e-mail"}}</span>
-                    <div class="plugin-actions">
-                      <button type="button" class="is-small" id="mail-choose">{{t "Choose e-mail document"}}</button>
-                      <span id="mail-path"></span>
-                      <button type="button" class="item-tool" id="mail-clear" aria-label="{{t "Remove"}}" title="{{t "Remove"}}">×</button>
-                    </div>
+                    <span>{{t "Send an e-mail"}}<span class="hint" data-code></span></span>
+                    <input name="mail" aria-label="{{t "Send an e-mail"}}" data-studio-reference="document" data-types="email" inputmode="numeric" maxlength="18">
                   </div>
                   <div class="group" id="mail-settings" hidden>
                     <label>{{t "Recipients"}}<input name="mail_to" maxlength="500" placeholder="office@example.com" spellcheck="false"></label>
                     <p class="hint">{{t "Separate addresses with commas. If empty, the address of the e-mail document applies. The placeholder all_fields shows all answers."}}</p>
                   </div>
                   <label id="target-row">{{t "Action of the project"}}<select name="target"></select></label>
-                  <label>{{t "Message after sending"}}<textarea name="message" maxlength="250" rows="2"></textarea></label>
-                  <label>{{t "Or continue on this page"}}<input name="redirect" maxlength="250" placeholder="/en/thanks" spellcheck="false"></label>
-                  <label class="checkbox"><input type="checkbox" name="captcha"> {{t "Protect with CAPTCHA"}}</label>
-                  <p class="hint" id="captcha-missing" hidden>{{t "No CAPTCHA is set up. This form would refuse every submission."}}</p>
+                  <label><span>{{t "Message after sending"}}<span class="hint" data-code></span></span><textarea name="message" maxlength="250" rows="2"></textarea></label>
+                  <div class="choice">
+                    <span>{{t "Or continue on this page"}}<span class="hint" data-code></span></span>
+                    <input name="redirect" aria-label="{{t "Or continue on this page"}}" data-studio-reference="document" data-types="document" maxlength="250" spellcheck="false">
+                  </div>
                 </div>
               </div>
             </form>
@@ -119,6 +114,7 @@
     <div class="studio-action-info">
       <button type="button" class="document-footer-reload" id="reload" aria-label="{{t "Reload"}}" title="{{t "Reload"}}"><span class="material-symbol" aria-hidden="true">refresh</span></button>
       <strong id="name"></strong>
+      <span id="language-row" hidden><select id="language" data-studio-language="{{t "Language"}}" aria-label="{{t "Language"}}" data-search="{{t "Search by name or code (e.g. German, de_CH)?"}}" data-empty="{{t "No languages found."}}"></select></span>
       <span class="studio-pill" id="state" hidden></span>
       <span class="studio-pill is-primary" id="unsaved" hidden>{{t "Unsaved"}}</span>
     </div>
@@ -137,7 +133,6 @@
     <p class="plugin-notice is-error" id="captcha-problem" role="alert" hidden></p>
     <div class="studio-field"><label for="c-provider">{{t "Provider"}}</label>
       <select id="c-provider" name="provider">
-        <option value="">{{t "No CAPTCHA"}}</option>
         <option value="turnstile">Cloudflare Turnstile</option>
         <option value="recaptcha-v3">Google reCAPTCHA v3 ({{t "invisible"}})</option>
         <option value="recaptcha-v2">Google reCAPTCHA v2 ({{t "checkbox"}})</option>
@@ -155,6 +150,15 @@
     </div>
   </form>
 </dialog>
+<template id="option">
+  <div class="option">
+    <input data-option-key maxlength="120" spellcheck="false" aria-label="{{t "Key"}}">
+    <input data-option-text maxlength="120" aria-label="{{t "Text"}}">
+    <button type="button" class="item-tool" data-move="-1" aria-label="{{t "Move up"}}" title="{{t "Move up"}}">↑</button>
+    <button type="button" class="item-tool" data-move="1" aria-label="{{t "Move down"}}" title="{{t "Move down"}}">↓</button>
+    <button type="button" class="item-tool" data-drop aria-label="{{t "Remove"}}" title="{{t "Remove"}}">×</button>
+  </div>
+</template>
 <template id="row">
   <fieldset class="item">
     <div class="item-head">
@@ -166,7 +170,7 @@
     </div>
     <div class="item-body" hidden>
       <div class="pair">
-        <label>{{t "Label"}}<input name="label" required maxlength="80"></label>
+        <label><span>{{t "Label"}}<span class="hint" data-code></span></span><input name="label" required maxlength="80"></label>
         <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
       </div>
       <label>{{t "Type"}}<select name="kind"></select></label>
@@ -181,12 +185,18 @@
           <button type="button" data-width="12">1/1</button>
         </div>
       </div>
-      <label data-for="options">{{t "One option per line"}}<textarea name="options" rows="3"></textarea></label>
+      <div class="group" data-for="options">
+        <div class="options">
+          <div class="option option-head"><span>{{t "Key"}}</span><span>{{t "Text"}}<span class="hint" data-code></span></span></div>
+          <div class="options" data-options></div>
+        </div>
+        <button type="button" class="is-small" data-add-option>{{t "Add option"}}</button>
+      </div>
       <label class="checkbox"><input type="checkbox" name="required"> {{t "Required"}}</label>
       <details>
         <summary>{{t "Help and rules"}}</summary>
-        <label>{{t "Help text"}}<input name="help" maxlength="250"></label>
-        <label data-for="placeholder">{{t "Placeholder"}}<input name="placeholder" maxlength="120"></label>
+        <label><span>{{t "Help text"}}<span class="hint" data-code></span></span><input name="help" maxlength="250"></label>
+        <label data-for="placeholder"><span>{{t "Placeholder"}}<span class="hint" data-code></span></span><input name="placeholder" maxlength="120"></label>
         <div class="pair" data-for="length">
           <label>{{t "Minimum length"}}<input name="min_length" type="number" min="0" max="10000"></label>
           <label>{{t "Maximum length"}}<input name="max_length" type="number" min="0" max="10000"></label>
@@ -201,7 +211,7 @@
             <label>{{t "Regular expression"}}<input name="pattern" maxlength="300" spellcheck="false"></label>
           </div>
           <div class="group" data-pattern>
-            <label>{{t "Message when it does not match"}}<input name="pattern_message" maxlength="120"></label>
+            <label><span>{{t "Message when it does not match"}}<span class="hint" data-code></span></span><input name="pattern_message" maxlength="120"></label>
             <label>{{t "Try a value"}}<input name="sample"><output></output></label>
           </div>
         </div>

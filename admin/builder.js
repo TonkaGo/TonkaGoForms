@@ -27,7 +27,125 @@ const json = get("json");
 const rows = () => Array.from(fields.children);
 const custom = {};
 let ownKey = false;
-let csrf = "", project = {checks: [], targets: [], forms: []}, current = {id: 0, base: ""}, stored = {}, mail = 0, dirty = false, busy = false, valid = false;
+let csrf = "", project = {checks: [], targets: [], forms: [], languages: []}, current = {id: 0, base: ""}, stored = {}, dirty = false, busy = false, valid = false;
+
+// Texts exist per language, "" is the default language of the website. The same
+// inputs show the chosen one, everything else applies to all languages.
+const fieldTexts = ["label", "help", "placeholder", "pattern_message"];
+const formTexts = ["submit_label", "message", "redirect", "mail"];
+let lang = "", after = {"": {}};
+function keep(elements, names, texts) {
+  texts[lang] ||= {};
+  for (const name of names) texts[lang][name] = elements[name].value.trim();
+}
+function display(elements, names, texts) {
+  for (const name of names) {
+    elements[name].value = texts[lang]?.[name] || "";
+    elements[name].dataset.hint ??= elements[name].placeholder;
+    elements[name].placeholder = lang && texts[""][name] || elements[name].dataset.hint;
+    if (elements[name].dataset.studioReference) elements[name].dispatchEvent(new Event("change"));
+  }
+}
+// Each option keeps its texts by language. Without an own key its text is the
+// key, so the key of a new option follows while somebody types.
+const optionNodes = row => Array.from(row.querySelector("[data-options]").children);
+const optionKey = node => node.querySelector("[data-option-key]");
+const optionText = node => node.querySelector("[data-option-text]");
+const valueOf = node => optionKey(node).value.trim() || node.texts[""] || Object.values(node.texts).find(Boolean) || "";
+const filledOptions = row => optionNodes(row).filter(valueOf);
+function optionsOf(row) {
+  return filledOptions(row).map(node => {
+    const value = valueOf(node), label = node.texts[""] || value;
+    return label === value ? value : {value, label};
+  });
+}
+function addOption(row, texts = {}, key = "", after) {
+  const node = get("option").content.firstElementChild.cloneNode(true), text = optionText(node);
+  node.texts = texts;
+  optionKey(node).value = key;
+  text.value = texts[lang] || "";
+  node.querySelector("[data-drop]").onclick = () => { node.remove(); change(); };
+  node.querySelectorAll("[data-move]").forEach(button => button.onclick = () => {
+    if (button.dataset.move === "-1") node.previousElementSibling?.before(node);
+    else node.nextElementSibling?.after(node);
+    change();
+  });
+  node.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT") return;
+    e.preventDefault();
+    optionText(addOption(row, {}, "", node)).focus();
+    change();
+  });
+  // A pasted list becomes one option per line.
+  text.addEventListener("paste", e => {
+    const lines = e.clipboardData.getData("text").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (lines.length < 2) return;
+    e.preventDefault();
+    text.setRangeText(lines[0], text.selectionStart, text.selectionEnd, "end");
+    lines.slice(1).reduce((last, line) => addOption(row, {[lang]: line}, "", last), node);
+    change();
+  });
+  if (after) after.after(node); else row.querySelector("[data-options]").append(node);
+  return node;
+}
+function displayOptions(row) {
+  optionNodes(row).forEach(node => { optionText(node).value = node.texts[lang] || ""; });
+}
+// hintOptions shows what applies to an empty key or text.
+function hintOptions(row) {
+  const nodes = optionNodes(row);
+  nodes.forEach((node, i) => {
+    const value = valueOf(node);
+    optionKey(node).placeholder = value;
+    optionText(node).placeholder = lang && node.texts[""] || value;
+    node.querySelector("[data-move='-1']").disabled = i === 0;
+    node.querySelector("[data-move='1']").disabled = i === nodes.length - 1;
+  });
+  row.querySelector("[data-add-option]").disabled = nodes.length >= 100;
+}
+function keepRow(row) {
+  keep(row.elements, fieldTexts, row.texts);
+  optionNodes(row).forEach(node => { node.texts[lang] = optionText(node).value.trim(); });
+}
+function speak(language) {
+  rows().forEach(keepRow);
+  keep(settings, formTexts, after);
+  lang = language;
+  displayTexts();
+  show();
+}
+function displayTexts() {
+  showLanguage();
+  rows().forEach(row => { display(row.elements, fieldTexts, row.texts); displayOptions(row); });
+  display(settings, formTexts, after);
+  displayCode(document);
+}
+const defaultCode = () => project.languages.find(l => l.default)?.code || "";
+// displayCode names the language next to each text, as in the object editor.
+function displayCode(root) {
+  const code = project.languages.length > 1 ? " (" + (lang || defaultCode()).toUpperCase() + ")" : "";
+  root.querySelectorAll("[data-code]").forEach(mark => { mark.textContent = code; });
+}
+// showLanguage tells the picker of the Studio about a change from here.
+function showLanguage() {
+  get("language").value = lang || defaultCode();
+  get("language").dispatchEvent(new Event("change"));
+}
+// translations leaves out empty texts, the server falls back for them.
+function translations(texts) {
+  const out = {};
+  for (const [language, entry] of Object.entries(texts)) {
+    const filled = Object.entries(entry).filter(([, value]) => value && (typeof value !== "object" || Object.keys(value).length));
+    if (language && filled.length) out[language] = Object.fromEntries(filled);
+  }
+  return out;
+}
+
+// afterwards is what differs per language after sending, as the server reads it.
+function afterwards() {
+  keep(settings, formTexts, after);
+  return translations(Object.fromEntries(Object.entries(after).map(([language, texts]) => [language, {...texts, mail: Number(texts.mail) || 0}])));
+}
 
 // fits tells which settings a field type has.
 function fits(kind, part) {
@@ -77,14 +195,15 @@ function notice(text, kind = "info") {
 }
 
 function read(row) {
-  const el = row.elements, kind = el.kind.value;
-  const out = {name: el.key.value.trim(), kind, label: el.label.value.trim(), required: el.required.checked};
-  const text = name => { const value = el[name].value.trim(); if (value) out[name] = value; };
+  keepRow(row);
+  const el = row.elements, kind = el.kind.value, base = row.texts[""];
+  const out = {name: el.key.value.trim(), kind, label: base.label, required: el.required.checked};
+  const text = name => { const value = name in base ? base[name] : el[name].value.trim(); if (value) out[name] = value; };
   const number = name => { if (el[name].value !== "") out[name] = Number(el[name].value); };
   if (row.dataset.width !== "12") out.width = Number(row.dataset.width);
   text("help");
   if (fits(kind, "placeholder")) text("placeholder");
-  if (fits(kind, "options")) out.options = el.options.value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (fits(kind, "options")) out.options = optionsOf(row);
   if (fits(kind, "length")) { number("min_length"); number("max_length"); }
   if (fits(kind, "range")) { number("min"); number("max"); }
   if (fits(kind, "pattern")) { text("pattern"); if (out.pattern) text("pattern_message"); }
@@ -92,6 +211,16 @@ function read(row) {
     const checks = Array.from(row.querySelectorAll("[data-check]:checked"), input => input.value);
     if (checks.length) out.checks = checks;
   }
+  const others = {};
+  for (const [language, entry] of Object.entries(row.texts)) {
+    others[language] = {
+      label: entry.label, help: entry.help, placeholder: out.placeholder !== undefined || fits(kind, "placeholder") ? entry.placeholder : "",
+      pattern_message: out.pattern ? entry.pattern_message : "",
+      options: Object.fromEntries((out.options ? filledOptions(row) : []).filter(node => node.texts[language]).map(node => [valueOf(node), node.texts[language]])),
+    };
+  }
+  const translated = translations(others);
+  if (Object.keys(translated).length) out.translations = translated;
   return out;
 }
 
@@ -109,7 +238,7 @@ function show() {
     row.querySelector("[data-pattern]").hidden = !el.pattern.value;
     row.querySelector("[data-step='-1']").disabled = i === 0;
     row.querySelector("[data-step='1']").disabled = i === list.length - 1;
-    row.querySelector(".item-label").textContent = el.label.value.trim() || t("New field");
+    row.querySelector(".item-label").textContent = el.label.value.trim() || row.texts[""].label || t("New field");
     row.querySelector("small").textContent = (el.required.checked ? "* " : "") + (widths[width] || "");
     row.querySelector("[data-icon]").textContent = icons[el.kind.value] || "extension";
     row.querySelectorAll("[data-width]").forEach(button => {
@@ -121,6 +250,7 @@ function show() {
   get("add").disabled = list.length >= 64;
   get("field-count").textContent = list.length || "";
   json.value = JSON.stringify(definition(), null, 2);
+  list.forEach(hintOptions);
   refresh();
 }
 
@@ -140,7 +270,7 @@ function mark() {
   shown().forEach((field, i) => field.classList.toggle("is-chosen", !!list[i]?.classList.contains("is-open")));
 }
 
-const delivers = () => settings.entries.checked || mail > 0 || settings.target.value !== "";
+const delivers = () => settings.entries.checked || Number((lang ? after[""] : {mail: settings.mail.value}).mail) > 0 || settings.target.value !== "";
 function buttons() {
   const ready = valid && !busy && project.installed && settings.title.value.trim() !== "";
   get("save").disabled = !ready;
@@ -151,7 +281,8 @@ function buttons() {
   settings.key.readOnly = current.id > 0;
   get("name").textContent = settings.title.value.trim() || t("New form");
   get("unsaved").hidden = !dirty;
-  get("mail-settings").hidden = get("mail-clear").hidden = !mail;
+  get("mail-settings").hidden = !settings.mail.value && !Object.entries(after).some(([language, texts]) => language !== lang && texts.mail);
+  get("captcha-open").hidden = !settings.captcha.checked || !project.captcha?.editable;
   get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
   get("steps").textContent = delivers() ? "" : t("not set");
 }
@@ -166,9 +297,10 @@ function refresh() {
   timer = setTimeout(async () => {
     const turn = ++round, list = rows();
     let html = "", problem = "", wrong = 0;
+    const others = afterwards();
     if (list.length) {
       try {
-        html = (await call("check", {fields: definition(), submit_label: settings.submit_label.value})).html;
+        html = (await call("check", {fields: definition(), submit_label: after[""].submit_label, translations: others, language: lang})).html;
       } catch (error) { problem = error.message; wrong = error.field; }
     }
     if (turn !== round) return;
@@ -206,6 +338,8 @@ let dragged;
 function append(f) {
   const row = get("row").content.firstElementChild.cloneNode(true);
   const el = row.elements;
+  row.texts = {"": Object.fromEntries(fieldTexts.map(name => [name, f[name] || ""]))};
+  for (const [language, texts] of Object.entries(f.translations || {})) row.texts[language] = {...texts};
   Object.entries(kinds).forEach(([value, label]) => el.kind.add(new Option(t(label), value)));
   Object.values(custom).forEach(type => el.kind.add(new Option(type.label, type.name)));
   if (![...el.kind.options].some(o => o.value === f.kind)) el.kind.add(new Option(f.kind, f.kind));
@@ -226,17 +360,25 @@ function append(f) {
   row.querySelector(".item-open").onclick = () => open(row.classList.contains("is-open") ? null : row);
   el.kind.value = f.kind;
   el.key.value = f.name;
-  el.label.value = f.label;
   el.required.checked = !!f.required;
-  el.options.value = (f.options || []).join("\n");
-  for (const name of ["help", "placeholder", "min_length", "max_length", "min", "max", "pattern", "pattern_message"]) el[name].value = f[name] ?? "";
+  for (const option of f.options?.length ? f.options : [""]) {
+    const {value, label} = option?.constructor === Object ? option : {value: option};
+    const key = String(value ?? ""), texts = {"": String(label || key)};
+    for (const [language, entry] of Object.entries(f.translations || {})) texts[language] = entry.options?.[key] || "";
+    addOption(row, texts, key);
+  }
+  row.querySelector("[data-add-option]").onclick = () => { optionText(addOption(row)).focus(); change(); };
+  for (const name of ["min_length", "max_length", "min", "max", "pattern"]) el[name].value = f[name] ?? "";
+  display(el, fieldTexts, row.texts);
+  displayCode(row);
   const preset = () => { const i = presets.findIndex(p => p[1] === el.pattern.value); el.preset.value = i < 0 ? "own" : i; };
   preset();
   el.preset.onchange = () => {
     const chosen = presets[el.preset.value];
     if (!chosen) { el.pattern.focus(); return; }
     el.pattern.value = chosen[1];
-    el.pattern_message.value = chosen[2] && t(chosen[2]);
+    row.texts[""].pattern_message = chosen[2] && t(chosen[2]);
+    display(el, ["pattern_message"], row.texts);
     trySample(row);
     change();
   };
@@ -270,11 +412,6 @@ function append(f) {
   return row;
 }
 
-function setMail(id, path) {
-  mail = id || 0;
-  get("mail-path").textContent = mail ? path || "#" + mail : "";
-}
-
 function badge(published) {
   const state = get("state");
   state.hidden = !current.id;
@@ -287,10 +424,13 @@ function fill(form) {
   stored = form;
   current = {id: form.id || 0, base: form.base || ""};
   const saved = Array.isArray(form.fields) ? {fields: form.fields} : form.fields || {};
-  for (const name of ["title", "key", "submit_label", "message", "mail_to", "redirect"]) settings[name].value = form[name] || "";
+  for (const name of ["title", "key", "mail_to"]) settings[name].value = form[name] || "";
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
   settings.stack.value = saved.stack || "medium";
-  setMail(form.mail, form.mail_path);
+  after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: String(form.mail || "")}};
+  for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail: String(texts.mail || "")};
+  // A new form starts with the texts that all languages fall back to.
+  if (!current.id) lang = "";
   const target = settings.target;
   target.replaceChildren(new Option(t("None"), ""));
   project.targets.forEach(entry => target.add(new Option(entry.label, entry.name)));
@@ -299,6 +439,7 @@ function fill(form) {
   get("target-row").hidden = target.options.length < 2;
   fields.replaceChildren();
   (Array.isArray(saved.fields) ? saved.fields : []).forEach(append);
+  displayTexts();
   dirty = ownKey = false;
   badge(form.published);
   listForms();
@@ -316,7 +457,6 @@ function symbol(name) {
 
 function listForms() {
   const words = get("search").value.trim().toLowerCase();
-  get("count").textContent = project.forms.length || "";
   get("forms").replaceChildren(...project.forms.filter(form => form.title.toLowerCase().includes(words)).map(form => {
     const entry = document.createElement("div"), button = document.createElement("button"), remove = document.createElement("button");
     const label = document.createElement("span"), active = form.id === current.id;
@@ -348,7 +488,10 @@ async function start() {
   project = await call("start");
   project.types.forEach(type => { custom[type.name] = type; });
   get("setup").hidden = project.installed;
-  get("captcha-open").hidden = !project.captcha?.editable;
+  get("language").replaceChildren(...project.languages.map(l => new Option(l.name, l.code)));
+  if (!project.languages.some(l => l.code === lang)) lang = "";
+  showLanguage();
+  get("language-row").hidden = project.languages.length < 2;
 }
 
 const mayLeave = async () => !dirty || await bridge("confirm", {title: t("Form builder"), message: t("Discard the unsaved changes?"), confirm_label: t("Discard")});
@@ -382,14 +525,17 @@ async function store(publish) {
   busy = true;
   buttons();
   try {
+    const others = afterwards(), {submit_label, message, redirect, mail} = after[""];
     const form = {
-      key: settings.key.value.trim(), title: settings.title.value, submit_label: settings.submit_label.value, fields: definition(),
-      target: settings.target.value, entries: settings.entries.checked, mail, mail_to: settings.mail_to.value,
-      message: settings.message.value, redirect: settings.redirect.value, captcha: settings.captcha.checked,
+      key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: others,
+      target: settings.target.value, entries: settings.entries.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
+      message, redirect, captcha: settings.captcha.checked,
     };
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
     current = {id: answer.id, base: answer.base};
-    stored = {...form, ...answer, mail_path: get("mail-path").textContent};
+    stored = {...form, ...answer};
+    // Saved answers refer to the key, it stays when the text changes.
+    rows().forEach(row => filledOptions(row).forEach(node => { optionKey(node).value = valueOf(node); }));
     settings.key.value = answer.key;
     dirty = false;
     badge(answer.published);
@@ -420,7 +566,12 @@ get("search").oninput = listForms;
 get("new").onclick = async () => { await go(0); settings.title.focus(); };
 get("reload").onclick = async () => { if (await mayLeave()) { await start(); await go(current.id, true); } };
 get("discard").onclick = () => { notice(""); fill(stored); };
+get("language").onchange = () => {
+  const chosen = get("language").value, next = chosen === defaultCode() ? "" : chosen;
+  if (next !== lang) speak(next);
+};
 get("add").onclick = () => {
+  if (lang) speak(""); // the default language needs the label
   let i = 1;
   while (rows().some(row => row.elements.key.value === "field" + i)) i++;
   const row = append({kind: "text", name: "field" + i, label: ""});
@@ -449,16 +600,6 @@ new ResizeObserver(() => {
   const form = get("preview").firstElementChild && get("preview").querySelector("form");
   get("size").textContent = form ? Math.round(form.getBoundingClientRect().width) + " px" : "";
 }).observe(get("preview"));
-get("mail-choose").onclick = async () => {
-  try {
-    const picked = await bridge("select", {kinds: ["document"]});
-    if (!picked) return;
-    setMail(Number(picked.id), picked.path);
-    touched();
-    buttons();
-  } catch (error) { notice(error.message, "error"); }
-};
-get("mail-clear").onclick = () => { setMail(0); touched(); buttons(); };
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
@@ -469,13 +610,12 @@ document.addEventListener("keydown", e => {
 const captcha = get("captcha").querySelector("form").elements;
 function captchaFields() {
   const provider = captcha.provider.value, saved = project.captcha;
-  get("captcha-keys").hidden = !provider;
   get("score").hidden = provider !== "recaptcha-v3";
   get("secret-hint").textContent = saved.secret_set && provider === saved.provider ? t("A secret key is stored. Leave this empty to keep it.") : "";
 }
 get("captcha-open").onclick = () => {
   const saved = project.captcha;
-  captcha.provider.value = saved.provider;
+  captcha.provider.value = saved.provider || "turnstile";
   captcha.site_key.value = saved.site_key;
   captcha.secret.value = "";
   captcha.min_score.value = saved.min_score || 0.5;
@@ -516,7 +656,7 @@ get("load").onclick = () => {
     settings.stack.value = ["small", "large"].includes(loaded.stack) ? loaded.stack : "medium";
     fields.replaceChildren();
     data.forEach(f => append({...f, name: String(f.name ?? ""), kind: String(f.kind ?? "text"), label: String(f.label ?? ""), width: widths[f.width] ? f.width : 12,
-      options: Array.isArray(f.options) ? f.options.map(String) : [], checks: Array.isArray(f.checks) ? f.checks.map(String) : []}));
+      options: Array.isArray(f.options) ? f.options : [], checks: Array.isArray(f.checks) ? f.checks.map(String) : []}));
     change();
   } catch { get("problem").textContent = t("The definition is not a valid field list."); get("problem").hidden = false; }
 };
