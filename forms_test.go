@@ -24,8 +24,9 @@ import (
 // fakeHost keeps objects in memory. Rights are switched as a whole.
 type fakeHost struct {
 	bundle.Host
-	objects   map[int64]*bundle.ObjectState
-	installed bool
+	objects map[int64]*bundle.ObjectState
+	// installed has the keys of the bundle's own classes that exist.
+	installed []string
 	forbidden bool
 	folders   []string
 	published []int64
@@ -52,14 +53,16 @@ func (h *fakeHost) Can(_ context.Context, _ bundle.Access, kind, path, right str
 }
 func (h *fakeHost) SystemAccess(string) bundle.Access { return bundle.Access{} }
 func (h *fakeHost) Classes(context.Context) ([]bundle.ClassInfo, error) {
-	if h.installed {
-		list := []bundle.ClassInfo{{Key: ClassKey, ID: 1}, {Key: EntryClassKey, ID: 2}}
-		for _, class := range h.classes {
-			list = append(list, bundle.ClassInfo{Key: class.Key, Name: class.Name, ID: class.ID})
+	var list []bundle.ClassInfo
+	for i, class := range ownClasses() {
+		if slices.Contains(h.installed, class.Key) {
+			list = append(list, bundle.ClassInfo{Key: class.Key, ID: int64(i + 1)})
 		}
-		return list, nil
 	}
-	return nil, nil
+	for _, class := range h.classes {
+		list = append(list, bundle.ClassInfo{Key: class.Key, Name: class.Name, ID: class.ID})
+	}
+	return list, nil
 }
 func (h *fakeHost) ListObjects(context.Context, bundle.Access, bundle.ObjectFilter) (bundle.ObjectPage, error) {
 	page := bundle.ObjectPage{Total: int64(len(h.objects))}
@@ -85,6 +88,9 @@ func (h *fakeHost) EnsureFolder(_ context.Context, _ bundle.Access, path string)
 	return 1, nil
 }
 func (h *fakeHost) ObjectID(_ context.Context, _ bundle.Access, path string) (int64, error) {
+	if slices.Contains(h.folders, path) {
+		return 1, nil
+	}
 	for id, state := range h.objects {
 		if state.Path == path {
 			return id, nil
@@ -118,6 +124,7 @@ func (h *fakeHost) InstallSchema(_ context.Context, _ bundle.Access, wanted bund
 	h.schemas = append(h.schemas, wanted)
 	for _, class := range wanted.Classes {
 		if class.Key == ClassKey || class.Key == EntryClassKey {
+			h.installed, h.old = append(h.installed, class.Key), false
 			continue
 		}
 		i := slices.IndexFunc(h.classes, func(c bundle.ClassDetail) bool { return c.Key == class.Key })
@@ -140,7 +147,6 @@ func (h *fakeHost) InstallSchema(_ context.Context, _ bundle.Access, wanted bund
 			}
 		}
 	}
-	h.installed = true
 	return nil
 }
 func (h *fakeHost) ClassDetail(_ context.Context, _ bundle.Access, id int64) (*bundle.ClassDetail, error) {
@@ -152,7 +158,7 @@ func (h *fakeHost) ClassDetail(_ context.Context, _ bundle.Access, id int64) (*b
 	}
 	detail := &bundle.ClassDetail{ID: id}
 	var definition struct{ Fields []bundle.ClassField }
-	if err := json.Unmarshal(schema().Classes[id-1].Definition, &definition); err != nil {
+	if err := json.Unmarshal(ownClasses()[id-1].Definition, &definition); err != nil {
 		return nil, err
 	}
 	if detail.Fields = definition.Fields; h.old {
@@ -208,6 +214,10 @@ var testType = form.FieldType{Name: "stars", Label: "Stars", Render: func(in for
 	return template.HTML(`<input class="own" ` + string(in.Attributes) + `>`)
 }}
 
+func ownClasses() []bundle.SchemaClass {
+	return []bundle.SchemaClass{formClass(), submissionClass()}
+}
+
 func testForms(t *testing.T) (*Forms, *fakeHost) {
 	t.Helper()
 	f, err := New(
@@ -234,7 +244,7 @@ func testForms(t *testing.T) (*Forms, *fakeHost) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := &fakeHost{objects: map[int64]*bundle.ObjectState{}, installed: true}
+	host := &fakeHost{objects: map[int64]*bundle.ObjectState{}, installed: []string{ClassKey, EntryClassKey}}
 	f.BindHost(host)
 	return f, host
 }
@@ -359,9 +369,6 @@ func TestAPI(t *testing.T) {
 	host.forbidden = true
 	if code, _ := save(oneField, ""); code != 403 {
 		t.Errorf("without object rights = %d", code)
-	}
-	if code, _ := call("POST", "setup", "{}"); code != 403 {
-		t.Errorf("setup without class rights = %d", code)
 	}
 	host.forbidden = false
 	code, created := save(oneField, `,"target":"contact"`)

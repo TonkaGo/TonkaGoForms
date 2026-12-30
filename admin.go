@@ -100,7 +100,6 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	installed := f.complete(r, access, classes)
 	// Forms of an older version are listed before the update too.
 	exists := slices.ContainsFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == ClassKey })
 	saved := []entry{}
@@ -140,7 +139,9 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	return map[string]any{
 		"classes": entryClasses, "fits": f.typesFor(),
 		"manage_classes": access.Has(permissionClasses),
-		"installed":      installed, "forms": saved, "languages": languages,
+		// Saving creates or updates the classes for those who may do that.
+		"can_save": access.Has(permissionClasses) || f.complete(r, access, classes, formClass()),
+		"forms":    saved, "languages": languages,
 		"captcha": f.captcha(r, access),
 		"types":   translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
 	}, nil
@@ -169,29 +170,27 @@ func (f *Forms) siteLanguages(ctx context.Context) ([]language, error) {
 	return out, nil
 }
 
-// complete tells whether the object classes have all fields of this version.
-func (f *Forms) complete(r *http.Request, access bundle.Access, classes []bundle.ClassInfo) bool {
+// complete tells whether the class exists with all fields of this version.
+func (f *Forms) complete(r *http.Request, access bundle.Access, classes []bundle.ClassInfo, wanted bundle.SchemaClass) bool {
+	i := slices.IndexFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == wanted.Key })
+	if i < 0 {
+		return false
+	}
 	host, ok := f.host.(bundle.ObjectQueryHost)
-	for _, wanted := range schema().Classes {
-		i := slices.IndexFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == wanted.Key })
-		if i < 0 {
+	if !ok {
+		return true
+	}
+	detail, err := host.ClassDetail(r.Context(), access, classes[i].ID)
+	if err != nil || detail == nil {
+		return true // the user may not see the class, saving explains it
+	}
+	var definition struct {
+		Fields []struct{ Name string }
+	}
+	_ = json.Unmarshal(wanted.Definition, &definition) // constant
+	for _, field := range definition.Fields {
+		if !slices.ContainsFunc(detail.Fields, func(c bundle.ClassField) bool { return c.Name == field.Name }) {
 			return false
-		}
-		if !ok {
-			continue
-		}
-		detail, err := host.ClassDetail(r.Context(), access, classes[i].ID)
-		if err != nil || detail == nil {
-			continue // the user may not see the class, saving explains it
-		}
-		var definition struct {
-			Fields []struct{ Name string }
-		}
-		_ = json.Unmarshal(wanted.Definition, &definition) // constant
-		for _, field := range definition.Fields {
-			if !slices.ContainsFunc(detail.Fields, func(c bundle.ClassField) bool { return c.Name == field.Name }) {
-				return false
-			}
 		}
 	}
 	return true
@@ -481,10 +480,23 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 		if existing > 0 {
 			return nil, refuse(http.StatusConflict, "Another form already uses this key.")
 		}
-		if _, err := f.host.EnsureFolder(r.Context(), access, Folder); err != nil {
+		row.ParentPath, row.Key = Folder, input.Key
+	}
+	if err := f.install(r, access, next); err != nil {
+		return nil, err
+	}
+	if row.ID == 0 {
+		// Creating the folder needs rights at the top level. Once it is there,
+		// the rights on the folder are enough and the import checks them.
+		folder, err := host.ObjectID(r.Context(), access, Folder)
+		if err != nil {
 			return nil, err
 		}
-		row.ParentPath, row.Key = Folder, input.Key
+		if folder == 0 {
+			if _, err := f.host.EnsureFolder(r.Context(), access, Folder); err != nil {
+				return nil, err
+			}
+		}
 	}
 	result, err := host.ImportObject(r.Context(), access, row, false)
 	if err != nil {
@@ -504,20 +516,36 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	return map[string]any{"id": result.ID, "key": state.Key, "base": next.fingerprint(), "published": state.Published}, nil
 }
 
-// setup installs the object class. It needs the right to manage classes.
-func (f *Forms) setup(r *http.Request, access bundle.Access) (any, error) {
+// install creates the classes that the form needs, or adds the fields that an
+// older version lacks. The host checks the right to manage classes, others get
+// told whom to ask.
+func (f *Forms) install(r *http.Request, access bundle.Access, form content) error {
+	classes, err := f.host.Classes(r.Context())
+	if err != nil {
+		return err
+	}
+	wanted := []bundle.SchemaClass{formClass()}
+	if form.Entries && form.EntryClass == "" {
+		wanted = append(wanted, submissionClass())
+	}
+	wanted = slices.DeleteFunc(wanted, func(class bundle.SchemaClass) bool { return f.complete(r, access, classes, class) })
+	if len(wanted) == 0 {
+		return nil
+	}
 	host, ok := f.host.(bundle.SchemaHost)
 	if !ok {
-		return nil, errors.New("forms: the core version is too old")
+		return errors.New("forms: the core version is too old")
 	}
-	if err := host.InstallSchema(r.Context(), access, schema()); err != nil {
-		return nil, err
+	err = host.InstallSchema(r.Context(), access, bundle.Schema{Classes: wanted})
+	if errors.Is(err, bundle.ErrForbidden) || errors.Is(err, bundle.ErrNoAccess) {
+		return refuse(http.StatusForbidden, "The object classes for forms are missing or from an older version. Someone with the right to manage classes has to save this form once.")
 	}
-	return map[string]any{"installed": true}, nil
+	return err
 }
 
-func schema() bundle.Schema {
-	return bundle.Schema{Classes: []bundle.SchemaClass{{
+// formClass stores the forms themselves.
+func formClass() bundle.SchemaClass {
+	return bundle.SchemaClass{
 		Key: ClassKey, Name: "FormDefinition", GroupName: "Forms", Icon: "dynamic_form",
 		Definition: json.RawMessage(`{"fields":[
 			{"name":"title","type":"input","required":true,"title":"Title"},
@@ -535,12 +563,17 @@ func schema() bundle.Schema {
 			{"name":"translations","type":"textarea","title":"Translations (JSON)"},
 			{"name":"single_language","type":"checkbox","title":"One language only"}
 		]}`),
-	}, {
+	}
+}
+
+// submissionClass stores submissions of forms without an own class.
+func submissionClass() bundle.SchemaClass {
+	return bundle.SchemaClass{
 		Key: EntryClassKey, Name: "FormEntry", GroupName: "Forms", Icon: "inbox",
 		Definition: json.RawMessage(`{"fields":[
 			{"name":"form","type":"input","title":"Form"},
 			{"name":"summary","type":"textarea","title":"Submission"},
 			{"name":"values","type":"textarea","title":"Values (JSON)"}
 		]}`),
-	}}}
+	}
 }

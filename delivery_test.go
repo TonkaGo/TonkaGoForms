@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/bundle/bundletest"
 	"github.com/TonkaGo/TonkaGoCore/site"
 	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
@@ -149,12 +152,69 @@ func TestOldClassesNeedAnUpdate(t *testing.T) {
 		host.old = old
 		w := httptest.NewRecorder()
 		f.AdminHandler().ServeHTTP(w, r)
-		if strings.Contains(w.Body.String(), `"installed":true`) == old {
+		if strings.Contains(w.Body.String(), `"can_save":true`) == old {
 			t.Errorf("old=%v: %s", old, w.Body.String())
 		}
 		if !strings.Contains(w.Body.String(), `"title":"Saved before"`) {
 			t.Error("saved forms disappear until the update")
 		}
+	}
+}
+
+// Saving creates only the classes that the form needs.
+func TestSavingCreatesTheClasses(t *testing.T) {
+	f, host := testForms(t)
+	installed := func() []string {
+		var keys []string
+		for _, schema := range host.schemas {
+			if err := bundletest.CheckSchema(schema); err != nil {
+				t.Error(err)
+			}
+			for _, class := range schema.Classes {
+				keys = append(keys, class.Key)
+			}
+		}
+		host.schemas = nil
+		return keys
+	}
+	save := func(key, more string) (int, map[string]any) {
+		t.Helper()
+		return request(t, f, "save", `{"title":"Contact","key":"`+key+`","fields":`+oneField+more+`}`)
+	}
+	host.installed = nil
+	host.forbidden = true
+	if code, body := save("contact", ""); code != http.StatusForbidden || !strings.Contains(fmt.Sprint(body["error"]), "manage classes") {
+		t.Errorf("without the right = %d %v", code, body)
+	}
+	if len(host.folders)+len(host.objects) != 0 {
+		t.Error("a refused form left something behind")
+	}
+	host.forbidden = false
+	if code, body := save("contact", `,"publish":true`); code != http.StatusUnprocessableEntity || len(host.schemas) != 0 {
+		t.Errorf("an invalid form creates classes: %d %v", code, body)
+	}
+	for _, step := range []struct {
+		key, more string
+		want      []string
+	}{
+		{"contact", "", []string{ClassKey}},
+		{"second", "", nil},
+		{"third", `,"entries":true`, []string{EntryClassKey}},
+		{"fourth", `,"entries":true`, nil},
+	} {
+		if code, body := save(step.key, step.more); code != http.StatusOK {
+			t.Fatalf("%s = %d %v", step.key, code, body)
+		}
+		if got := installed(); !slices.Equal(got, step.want) {
+			t.Errorf("%s creates %v, want %v", step.key, got, step.want)
+		}
+	}
+	if len(host.folders) != 1 {
+		t.Errorf("an existing folder is created again: %v", host.folders)
+	}
+	host.old = true
+	if code, body := save("fifth", ""); code != http.StatusOK || !slices.Equal(installed(), []string{ClassKey}) {
+		t.Errorf("an old class stays old: %d %v", code, body)
 	}
 }
 

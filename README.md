@@ -18,7 +18,7 @@ the CMS, send an e-mail or hand it to project code.
 Use Core v1.0.0-rc.9 or later and Studio v1.0.0-rc.2 or later.
 
 ```sh
-go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.6
+go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.7
 ```
 
 Create the bundle and register it with the [form brick](docs/brick.md):
@@ -35,22 +35,24 @@ return tonkago.Run(os.Args[1:], os.Stdout,
 ```
 
 Rebuild, run `translations install` and give **Manage forms** to the right
-roles. Open **Form builder** once and choose **Install**. The bundle has no
-database tables of its own.
+roles. The first form that you save creates the object class for forms. This
+needs the right to manage classes. The bundle has no database tables of its own.
 
 [Build a form](docs/usage.md) · [Set up a project](docs/project.md) · [Form brick](docs/brick.md) · [Core forms](https://tonkago.github.io/TonkaGoDocs/Core/forms/)
 
 ## Upgrade
 
-**From v1.0.0-rc.1:** Update Core and Studio first. Run `translations install`,
-then open **Form builder** and choose **Install** once. Your forms stay as they
-are. If you made one form per language, add the translations to one of them,
-choose it on the pages of all languages and delete the others.
+After an update that adds settings, someone with the right to manage classes
+saves any form once. This adds the new fields to the object class, your forms
+stay as they are.
 
-**From beta.3:** Open **Form builder** and choose **Install** once. This adds the
-new settings to the object class and creates the class for submissions. Your
-forms stay as they are. To list the forms by title in the brick, add
-`"display": "select"` to the setting in your copy of `brick.json`.
+**From v1.0.0-rc.1:** Update Core and Studio first. Run `translations install`,
+then save a form as described above. If you made one form per language, add the
+translations to one of them, choose it on the pages of all languages and delete
+the others.
+
+**From beta.3:** Save a form as described above. To list the forms by title in
+the brick, add `"display": "select"` to the setting in your copy of `brick.json`.
 
 **From beta.2:** `forms.Bundle()`, `forms.Definition` and `forms.Page` keep working.
 A page with an invalid definition now appears without the form instead of an error.
