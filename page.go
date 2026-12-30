@@ -62,7 +62,7 @@ func (f *Forms) Page(siteKey, template, name, property string, configure Configu
 				c.Fail(form.FormError, "The form is no longer available.")
 				return c.Result(), nil
 			}
-			err = c.Handle(d)
+			err = Handle(c, d)
 			return c.Result(), err
 		}}, nil
 }

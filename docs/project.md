@@ -101,9 +101,12 @@ func (p Contact) ContactSubmit(c *site.FormContext) error {
 	if err != nil {
 		return err
 	}
-	return c.Handle(d)
+	return forms.Handle(c, d)
 }
 ```
+
+`forms.Handle` shows the form again with a message when a step fails, for
+example the e-mail. With `c.Handle` the visitor gets an error page instead.
 
 The template prints `{{ .Form.Render }}` or places each field with
 `{{ .Form.Field "email" }}`.

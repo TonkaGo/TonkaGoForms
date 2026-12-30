@@ -61,9 +61,10 @@ action of the project.
 
 **E-mail:** Create an e-mail document first. Its placeholder `all_fields` shows
 all answers, a field key such as `name` shows one. A reply goes to the first
-e-mail field of the form. If you also save submissions, a failed e-mail does
-not lose anything: the visitor sees the message as usual, and the failure is in
-the server log.
+e-mail field of the form. If the e-mail cannot be sent, the visitor sees an
+error above the form instead of your message and keeps the input. The cause is in
+the server log. If you also save submissions, the entry is saved anyway. A visitor
+who tries again then creates a second entry.
 
 **Saved submissions:** Everyone who may view `/form-entries` can read them. Check
 the rights of this folder before you publish the form. The CMS never deletes

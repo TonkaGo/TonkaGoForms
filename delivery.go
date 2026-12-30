@@ -192,8 +192,9 @@ func (f *Forms) deliver(d *form.Definition, chosen delivery, info Info) error {
 		if !ok {
 			return &Problem{Text: "Enter at most 10 valid e-mail addresses, separated by commas."}
 		}
-		// A saved submission is not lost when the mail fails.
-		message := form.Mail{DocumentID: chosen.Mail, To: to, Optional: chosen.Entries}
+		// Not optional, even when the submission is saved: nobody may
+		// notice it there, so the visitor must not read a success message.
+		message := form.Mail{DocumentID: chosen.Mail, To: to}
 		for _, field := range d.Fields() {
 			if field.Kind == form.KindEmail {
 				message.ReplyToField = field.Name

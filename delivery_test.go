@@ -1,14 +1,17 @@
 package forms
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/site"
 	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
@@ -62,7 +65,7 @@ func TestDeliverySteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	mails := d.Mails()
-	if len(mails) != 1 || mails[0].DocumentID != 40 || len(mails[0].To) != 2 || mails[0].ReplyToField != "email" || mails[0].ToField != "" || !mails[0].Optional {
+	if len(mails) != 1 || mails[0].DocumentID != 40 || len(mails[0].To) != 2 || mails[0].ReplyToField != "email" || mails[0].ToField != "" || mails[0].Optional {
 		t.Errorf("mail = %+v", mails)
 	}
 	if _, redirect := d.Success(); redirect != "/en/thanks" || !d.Security().Captcha {
@@ -207,5 +210,60 @@ func TestMailDocumentIsACheckedReference(t *testing.T) {
 		if mail.DocumentID == 99 {
 			t.Errorf("a smuggled e-mail document was honoured: %+v", d.Mails())
 		}
+	}
+}
+
+type passGuard struct{}
+
+func (passGuard) Check(context.Context, *form.Definition, url.Values) form.Verdict {
+	return form.Verdict{}
+}
+
+type fakeMail struct {
+	err  error
+	sent int
+}
+
+func (m *fakeMail) Send(context.Context, site.EmailMessage) (site.EmailReceipt, error) {
+	m.sent++
+	return site.EmailReceipt{}, m.err
+}
+
+// A visitor reads the success message only when the e-mail was sent. The
+// submission stays saved and the form comes back with a message.
+func TestFailedMailIsNoSuccess(t *testing.T) {
+	checked := []any{map[string]any{"type": "document", "id": int64(40)}}
+	for name, tc := range map[string]struct {
+		data    map[string]any
+		err     error
+		success bool
+		sent    int
+	}{
+		"sent":             {data: map[string]any{"mail_document": checked}, success: true, sent: 1},
+		"not sent":         {data: map[string]any{"mail_document": checked}, err: errors.New("smtp is not configured"), sent: 1},
+		"old number":       {data: map[string]any{"mail": float64(40)}},
+		"unchecked number": {data: map[string]any{"mail_document": checked, "translations": `{"de":{"mail":99}}`}},
+		"no e-mail chosen": {data: map[string]any{}, success: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, host := testForms(t)
+			tc.data["title"], tc.data["entries"], tc.data["message"] = "T", true, "Thanks"
+			tc.data["fields"] = `[{"name":"email","kind":"email","label":"E"}]`
+			host.objects[7] = &bundle.ObjectState{ID: 7, Key: "t", ClassKey: ClassKey, Published: true, Data: tc.data}
+			mail := &fakeMail{err: tc.err}
+			result, err := site.RunBrickSubmit(t.Context(), site.DocumentFormRequest{
+				Language: "de", Guard: passGuard{}, Email: mail,
+				Values: url.Values{form.FieldForm: {"form-7"}, "email": {"ada@example.com"}},
+			}, site.BrickInstance{Data: map[string]any{"form": map[string]any{"type": "object", "id": float64(7)}}}, f.Brick("form").Submit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.success != (result.Flash == "Thanks") || tc.success != (result.Errors[form.FormError] == "") {
+				t.Errorf("result = %+v", result)
+			}
+			if len(host.entries) != 1 || mail.sent != tc.sent {
+				t.Errorf("entries = %d, mails = %d", len(host.entries), mail.sent)
+			}
+		})
 	}
 }
