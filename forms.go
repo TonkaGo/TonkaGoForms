@@ -27,6 +27,8 @@ const (
 // ErrUnavailable tells that a form does not exist or is not published.
 var ErrUnavailable = errors.New("form is not available")
 
+var errMailLost = errors.New("the e-mail document has to be chosen again in the form builder")
+
 // Info identifies a saved form.
 type Info struct {
 	ID    int64
@@ -165,13 +167,16 @@ type content struct {
 	// stored object, never persisted on its own; build honours a chosen
 	// e-mail only when it is in this set.
 	mailAllow map[int64]bool
+	// mailLost tells that the form should send an e-mail but its document
+	// must not be used. A submission then fails instead of looking sent.
+	mailLost bool
 	delivery
 }
 
 func readContent(data map[string]any) content {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	out := content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
-	out.mailAllow = mailReferences(data)
+	out.mailAllow, out.mailLost = mailReferences(data), needsMail(data)
 	if saved := text("translations"); saved != "" && json.Unmarshal([]byte(saved), &out.Translations) != nil {
 		out.Translations = nil // changed by hand, the form still works
 	}
@@ -201,7 +206,7 @@ func (c content) data() map[string]any {
 //
 //	d, err := builder.Load(c, id)
 //	if err != nil { return err }
-//	return c.Form(d) // or c.Handle(d)
+//	return c.Form(d) // or forms.Handle(c, d)
 func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 	if f.host == nil {
 		return nil, errors.New("forms: the bundle is not registered")
@@ -219,7 +224,7 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 		return nil, ErrUnavailable
 	}
 	saved := readContent(object.Data)
-	if needsMail(object.Data) {
+	if saved.mailLost {
 		slog.WarnContext(ctx, "form sends no e-mail: choose the e-mail document again in the form builder and publish", "form", id)
 	}
 	var languages []string
@@ -238,7 +243,7 @@ func (f *Forms) build(ctx context.Context, saved content, info Info, languages [
 	// translations JSON could otherwise name a document the user may not see.
 	if saved.Mail > 0 && !saved.mailAllow[saved.Mail] {
 		slog.WarnContext(ctx, "form e-mail document is not a checked reference, skipped", "form", info.ID, "mail", saved.Mail)
-		saved.Mail = 0
+		saved.Mail, saved.mailLost = 0, true
 	}
 	if id, ok := pageID(saved.Redirect); ok {
 		saved.Redirect = f.pageAddress(ctx, id)
@@ -268,6 +273,10 @@ func (f *Forms) build(ctx context.Context, saved content, info Info, languages [
 	}
 	if err := f.deliver(d, saved.delivery, info); err != nil {
 		return nil, err
+	}
+	if saved.mailLost {
+		// Runs after the entry is saved, like an e-mail that fails.
+		d.Before(func(context.Context, *form.Submission) error { return errMailLost })
 	}
 	if err := d.Check(); err != nil {
 		return nil, fmt.Errorf("forms: target %s: %w", target.Name, err)
@@ -310,7 +319,21 @@ func (f *Forms) Brick(setting string) site.BrickController {
 				c.Fail(form.FormError, "The form is no longer available.")
 				return nil
 			}
-			return c.Handle(d)
+			return Handle(c.FormContext, d)
 		},
 	}
+}
+
+// Handle processes a submission like c.Handle. When a step fails, for example
+// the e-mail, the visitor gets the form back with the input and a message
+// instead of an error page. The log names the cause.
+func Handle(c *site.FormContext, d *form.Definition, options ...site.FormOption) error {
+	if err := c.Handle(d, options...); err != nil {
+		if d == nil {
+			return err
+		}
+		slog.ErrorContext(c, "form submission failed", "form", d.Name(), "document", c.DocumentID, "error", err)
+		c.Fail(form.FormError, d.Translate("failed", c.Locale()))
+	}
+	return nil
 }
