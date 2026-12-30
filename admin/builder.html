@@ -61,7 +61,11 @@
                 </div>
                 <div class="item-body" hidden>
                   <label class="checkbox"><input type="checkbox" name="entries"> {{t "Save submissions in the CMS"}}</label>
-                  <p class="hint">{{t "They are objects in the folder form-entries. Everyone who may view this folder can read them. Delete them when you no longer need them."}}</p>
+                  <div class="group" id="folder-settings" hidden>
+                    <label>{{t "Folder of the submissions"}}<input name="entry_folder" maxlength="500" spellcheck="false"></label>
+                    <div class="plugin-actions"><button type="button" class="is-small" id="folder-pick"><span class="material-symbol" aria-hidden="true">folder_open</span> {{t "Choose folder"}}</button></div>
+                    <p class="hint">{{t "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them."}}</p>
+                  </div>
                   <div class="group" id="class-settings" hidden>
                     <label>{{t "Object class"}}<select name="entry_class"></select></label>
                     <p class="hint">{{t "With an own class you choose the object field in each form field. The object stays unpublished."}}</p>

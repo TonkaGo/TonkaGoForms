@@ -50,7 +50,8 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 
 | Setting | What happens |
 |---|---|
-| Save submissions in the CMS | Each submission becomes an object in `/form-entries`, in a folder for this form. |
+| Save submissions in the CMS | Each submission becomes an object. |
+| Folder of the submissions | Where the objects are created. Choose an object folder or enter a path such as `/requests/contact`. If empty, they go to `/form-entries`, in a folder for this form. |
 | Object class | Saves the submission in a class of your project instead, see below. |
 | Send an e-mail | Sends the chosen e-mail document. Drag it from the tree onto the field or select it. Enter up to 10 recipients or leave the field empty to use the address of the document. |
 | Action of the project | Runs a step that your [developer set up](project.md#actions). |
@@ -67,9 +68,13 @@ error above the form instead of your message and keeps the input. The failed
 e-mail is in the e-mail log. If you also save submissions, the entry is saved anyway. A visitor
 who tries again then creates a second entry.
 
-**Saved submissions:** Everyone who may view `/form-entries` can read them. Check
+**Saved submissions:** Everyone who may view their folder can read them. Check
 the rights of this folder before you publish the form. The CMS never deletes
 submissions by itself. Delete them when you no longer need them.
+
+- You need the right to create objects in the chosen folder. A missing folder is created with the first submission.
+- The form keeps the path. If you rename or move the folder, choose it again. Until then new submissions go to a new folder at the old path.
+- Another folder applies to new submissions only. Saved ones stay where they are.
 
 **Own object class:** Choose **Create class from this form** to get a class with a
 matching field for each form field, already assigned. Or create a class with the
@@ -93,12 +98,12 @@ key equals the name of an object field are matched at once.
 - **Add missing fields to the class** appears when form fields have no object field or options are missing. It adds them to the chosen class and assigns them. Existing fields and saved objects stay as they are.
 - New object fields are not required, the form checks required fields itself. Set **Required** in the class if editors must fill them too.
 - Both buttons need the right to manage classes. The class changes at once, save the form to use it.
-- The object is not published and lies in the same folder. Required object fields are checked when you publish it.
+- The object is not published and lies in the folder of the submissions. Required object fields are checked when you publish it.
 - A translatable object field gets the value in the language of the page.
 - If someone removes a used object field from the class, the form shows an error and saves nothing. The server log then tells you to open the form in the builder.
 
 > Everyone who may publish objects in `/forms` decides where submissions go,
-> including the recipients. Give this right only to people you trust with the answers.
+> including the recipients and the folder. Give this right only to people you trust with the answers.
 
 ## Translate a form
 

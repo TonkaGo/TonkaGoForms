@@ -1,3 +1,10 @@
+## v1.0.0-rc.6
+
+Needs Core v1.0.0-rc.9 or later.
+
+- **Open the builder once after the update and select Install**, the form class has a new field.
+- Choose the object folder in which a form saves its submissions. Without one they go to `/form-entries/<key of the form>` as before. The user needs the right to create objects in the folder.
+
 ## v1.0.0-rc.5
 
 Needs Core v1.0.0-rc.9 or later.
