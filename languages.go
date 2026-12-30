@@ -87,7 +87,15 @@ func (c content) in(languages []string) content {
 
 // translated tells whether the form has texts in other languages.
 func (c content) translated() bool {
-	return len(c.Translations) > 0 || strings.Contains(c.Fields, `"translations"`)
+	return !c.SingleLanguage && (len(c.Translations) > 0 || strings.Contains(c.Fields, `"translations"`))
+}
+
+// languages lists the languages with own settings after sending, sorted.
+func (c content) languages() []string {
+	if c.SingleLanguage {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(c.Translations))
 }
 
 // languages is the order in which a page looks for texts: its language and

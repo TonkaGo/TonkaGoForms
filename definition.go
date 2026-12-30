@@ -41,6 +41,8 @@ type field struct {
 	Checks         []string  `json:"checks"`
 	// Width counts columns of 12, 0 is the whole row.
 	Width int `json:"width"`
+	// ObjectField stores the value when the form has an own object class.
+	ObjectField string `json:"object_field"`
 	// Translations has the texts by language.
 	Translations map[string]fieldTexts `json:"translations"`
 	// labels are the translated options, see in.

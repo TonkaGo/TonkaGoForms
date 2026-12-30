@@ -32,6 +32,7 @@ type fakeHost struct {
 	entries   []bundle.NewObject
 	captcha   bundle.CaptchaSettings
 	old       bool
+	classes   []bundle.ClassDetail
 }
 
 func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
@@ -43,7 +44,11 @@ func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
 func (h *fakeHost) SystemAccess(string) bundle.Access { return bundle.Access{} }
 func (h *fakeHost) Classes(context.Context) ([]bundle.ClassInfo, error) {
 	if h.installed {
-		return []bundle.ClassInfo{{Key: ClassKey, ID: 1}, {Key: EntryClassKey, ID: 2}}, nil
+		list := []bundle.ClassInfo{{Key: ClassKey, ID: 1}, {Key: EntryClassKey, ID: 2}}
+		for _, class := range h.classes {
+			list = append(list, bundle.ClassInfo{Key: class.Key, ID: class.ID})
+		}
+		return list, nil
 	}
 	return nil, nil
 }
@@ -105,6 +110,12 @@ func (h *fakeHost) InstallSchema(context.Context, bundle.Access, bundle.Schema) 
 	return nil
 }
 func (h *fakeHost) ClassDetail(_ context.Context, _ bundle.Access, id int64) (*bundle.ClassDetail, error) {
+	if id > 2 {
+		if h.forbidden {
+			return nil, bundle.ErrForbidden
+		}
+		return &h.classes[id-3], nil
+	}
 	detail := &bundle.ClassDetail{ID: id}
 	var definition struct{ Fields []bundle.ClassField }
 	if err := json.Unmarshal(schema().Classes[id-1].Definition, &definition); err != nil {
@@ -410,6 +421,7 @@ func TestTexts(t *testing.T) {
 		"definition.go":      {`Text: "([^"]+)"`, `return "([A-Z][^"]+)"`, `return nil, "([A-Z][^"]+)"`, `unfit = "([^"]+)"`},
 		"forms.go":           {`&Problem\{Text: "([^"]+)"`},
 		"bundle.go":          {`Label: "([^"]+)"`},
+		"entries.go":         {`Text: "([^"]+)"`},
 	} {
 		source, err := os.ReadFile(name)
 		if err != nil {

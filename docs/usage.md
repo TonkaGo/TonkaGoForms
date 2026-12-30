@@ -51,6 +51,7 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 | Setting | What happens |
 |---|---|
 | Save submissions in the CMS | Each submission becomes an object in `/form-entries`, in a folder for this form. |
+| Object class | Saves the submission in a class of your project instead, see below. |
 | Send an e-mail | Sends the chosen e-mail document. Drag it from the tree onto the field or select it. Enter up to 10 recipients or leave the field empty to use the address of the document. |
 | Action of the project | Runs a step that your [developer set up](project.md#actions). |
 | Message after sending | Appears above the form. |
@@ -62,13 +63,34 @@ action of the project.
 **E-mail:** Create an e-mail document first. Its placeholder `all_fields` shows
 all answers, a field key such as `name` shows one. A reply goes to the first
 e-mail field of the form. If the e-mail cannot be sent, the visitor sees an
-error above the form instead of your message and keeps the input. The cause is in
-the server log. If you also save submissions, the entry is saved anyway. A visitor
+error above the form instead of your message and keeps the input. The failed
+e-mail is in the e-mail log. If you also save submissions, the entry is saved anyway. A visitor
 who tries again then creates a second entry.
 
 **Saved submissions:** Everyone who may view `/form-entries` can read them. Check
 the rights of this folder before you publish the form. The CMS never deletes
 submissions by itself. Delete them when you no longer need them.
+
+**Own object class:** Create a class with the fields you want, then choose it under
+**Object class**. Each form field now has **Save in object field**. The list shows
+only object fields of a suitable type that no other form field uses. Fields whose
+key equals the name of an object field are matched at once.
+
+| Form field | Object field |
+|---|---|
+| Text | Input, textarea, first name, last name |
+| Multi-line text | Textarea |
+| Email | Email, input, textarea |
+| Phone, web address, own field types | Input, textarea |
+| Number, date, time, date and time, checkbox | The same type |
+| Selection list, single choice | Select, gender, input, textarea |
+| Multiple choice | Multiselect |
+
+- For a select, gender or multiselect field the keys of the options must exist in the object field too.
+- A form field without an object field is not saved. The builder shows how many there are.
+- The object is not published and lies in the same folder. Required object fields are checked when you publish it.
+- A translatable object field gets the value in the language of the page.
+- If someone removes a used object field from the class, the form shows an error and saves nothing. The server log then tells you to open the form in the builder.
 
 > Everyone who may publish objects in `/forms` decides where submissions go,
 > including the recipients. Give this right only to people you trust with the answers.
@@ -83,6 +105,7 @@ and rules of a field apply to every language.
 
 ![The same form in German, with the texts of a selection list](images/form-languages.png)
 
+- Switch off **Multilingual form** under **Form settings** if a form needs no translations. The language choice disappears and every page shows the texts of the default language. Texts you already translated stay stored.
 - An empty text shows the default language of the website. The input shows it in grey.
 - Languages with a fallback in the settings use its texts first.
 - The text of an [option](#offer-choices) is translated, its key is the same in every language.
@@ -103,11 +126,15 @@ Open **Help and rules** in a field.
 | Format and regular expression | Like length |
 | Checks from your project | All except checkboxes |
 
-Choose a ready format such as **Swiss postcode**, or enter your own regular
+Choose a ready format or enter your own regular
 expression. It must match the whole value. Enter your own message and
 test the expression with **Try a value**. The server uses
 [RE2](https://github.com/google/re2/wiki/Syntax), which has no lookahead and
-always answers fast. An invalid expression cannot be saved.
+always answers fast. An invalid expression cannot be saved. Ready formats are postcodes,
+email address, phone number, web address, IBAN, Swiss social security number,
+digits and letters. They check only the format, not the check digits. For a single
+address or number the field types **Email**, **Phone** and **Web address** already
+check it without a format.
 
 Visitors see the message while they fill in the form. The server checks every
 rule again.

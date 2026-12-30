@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
-	"slices"
 
 	"github.com/TonkaGo/TonkaGoCore"
 	"github.com/TonkaGo/TonkaGoCore/bundle"
@@ -162,6 +160,9 @@ type content struct {
 	Fields      string `json:"fields"`
 	// Translations has the texts and the e-mail document by language.
 	Translations map[string]formTexts `json:"translations,omitempty"`
+	// SingleLanguage shows the form in every language without its
+	// translations. They stay stored.
+	SingleLanguage bool `json:"single_language,omitempty"`
 	// mailAllow is the set of e-mail document ids the core checked the
 	// view right for (the mail_document relation). It is derived from the
 	// stored object, never persisted on its own; build honours a chosen
@@ -176,6 +177,7 @@ type content struct {
 func readContent(data map[string]any) content {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	out := content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
+	out.SingleLanguage, _ = data["single_language"].(bool)
 	out.mailAllow, out.mailLost = mailReferences(data), needsMail(data)
 	if saved := text("translations"); saved != "" && json.Unmarshal([]byte(saved), &out.Translations) != nil {
 		out.Translations = nil // changed by hand, the form still works
@@ -189,11 +191,11 @@ func (c content) data() map[string]any {
 	// The e-mail documents (default and per-language) are stored as one
 	// checked relation, so the core verifies the view right on every save.
 	perLanguage := make([]int64, 0, len(c.Translations))
-	for _, language := range slices.Sorted(maps.Keys(c.Translations)) {
+	for _, language := range c.languages() {
 		perLanguage = append(perLanguage, c.Translations[language].Mail)
 	}
 	data[mailField] = mailDocuments(c.Mail, perLanguage)
-	data["translations"] = ""
+	data["translations"], data["single_language"] = "", c.SingleLanguage
 	if len(c.Translations) > 0 {
 		saved, _ := json.Marshal(c.Translations) // only texts and numbers
 		data["translations"] = string(saved)
@@ -271,7 +273,7 @@ func (f *Forms) build(ctx context.Context, saved content, info Info, languages [
 	if saved.SubmitLabel != "" {
 		d.SubmitLabel(saved.SubmitLabel)
 	}
-	if err := f.deliver(d, saved.delivery, info); err != nil {
+	if err := f.deliver(d, saved, info); err != nil {
 		return nil, err
 	}
 	if saved.mailLost {
@@ -326,7 +328,7 @@ func (f *Forms) Brick(setting string) site.BrickController {
 
 // Handle processes a submission like c.Handle. When a step fails, for example
 // the e-mail, the visitor gets the form back with the input and a message
-// instead of an error page. The log names the cause.
+// instead of an error page. The log has the error.
 func Handle(c *site.FormContext, d *form.Definition, options ...site.FormOption) error {
 	if err := c.Handle(d, options...); err != nil {
 		if d == nil {

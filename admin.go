@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -134,7 +133,12 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	entryClasses, err := f.entryClasses(r.Context(), access, classes)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
+		"classes": entryClasses, "fits": f.typesFor(),
 		"installed": installed, "forms": saved, "languages": languages,
 		"captcha": f.captcha(r, access),
 		"types":   translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
@@ -258,7 +262,8 @@ type document struct {
 	SubmitLabel string          `json:"submit_label"`
 	Fields      json.RawMessage `json:"fields"`
 	// Translations is what differs in other languages.
-	Translations map[string]formTexts `json:"translations"`
+	Translations   map[string]formTexts `json:"translations"`
+	SingleLanguage bool                 `json:"single_language"`
 	delivery
 	Base      string `json:"base"`
 	Published bool   `json:"published"`
@@ -277,7 +282,7 @@ func (d document) content() content {
 			translations[language] = texts
 		}
 	}
-	return content{Title: strings.TrimSpace(d.Title), SubmitLabel: strings.TrimSpace(d.SubmitLabel), Fields: string(d.Fields), Translations: translations, delivery: steps}
+	return content{Title: strings.TrimSpace(d.Title), SubmitLabel: strings.TrimSpace(d.SubmitLabel), Fields: string(d.Fields), Translations: translations, SingleLanguage: d.SingleLanguage, delivery: steps}
 }
 
 func (c content) fingerprint() string {
@@ -316,7 +321,7 @@ func (f *Forms) open(r *http.Request, access bundle.Access) (any, error) {
 	if !json.Valid(fields) {
 		fields = json.RawMessage("[]")
 	}
-	return document{ID: id, Key: state.Key, Title: saved.Title, SubmitLabel: saved.SubmitLabel, Translations: saved.Translations, delivery: saved.delivery, Fields: fields, Base: saved.fingerprint(), Published: state.Published}, nil
+	return document{ID: id, Key: state.Key, Title: saved.Title, SubmitLabel: saved.SubmitLabel, Translations: saved.Translations, SingleLanguage: saved.SingleLanguage, delivery: saved.delivery, Fields: fields, Base: saved.fingerprint(), Published: state.Published}, nil
 }
 
 // check validates the form and returns the preview as visitors will see it.
@@ -377,11 +382,16 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 		if len(texts.SubmitLabel) > 100 || len(texts.Message) > 500 || len(texts.Redirect) > 300 {
 			return nil, refuse(http.StatusUnprocessableEntity, "A translation is too long or has an unknown language.")
 		}
-		mails = append(mails, texts.Mail)
 	}
 	redirects := []string{next.Redirect}
-	for _, texts := range next.Translations {
-		redirects = append(redirects, texts.Redirect)
+	for _, language := range next.languages() {
+		mails = append(mails, next.Translations[language].Mail)
+		redirects = append(redirects, next.Translations[language].Redirect)
+	}
+	if next.Entries && next.EntryClass != "" {
+		if err := f.checkEntryClass(r.Context(), access, next); err != nil {
+			return nil, err
+		}
 	}
 	for _, redirect := range redirects {
 		id, ok := pageID(redirect)
@@ -420,7 +430,7 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	}
 	// Each language can have its own page and e-mail, so all have to work.
 	versions := [][]string{nil}
-	for _, language := range slices.Sorted(maps.Keys(next.Translations)) {
+	for _, language := range next.languages() {
 		versions = append(versions, []string{language})
 	}
 	for _, languages := range versions {
@@ -504,11 +514,13 @@ func schema() bundle.Schema {
 			{"name":"message","type":"input","title":"Message after sending"},
 			{"name":"redirect","type":"input","title":"Page after sending"},
 			{"name":"entries","type":"checkbox","title":"Save submissions"},
+			{"name":"entry_class","type":"input","title":"Object class of the submissions"},
 			{"name":"mail_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"E-mail documents"},
 			{"name":"mail_to","type":"input","title":"Recipients"},
 			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
 			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"},
-			{"name":"translations","type":"textarea","title":"Translations (JSON)"}
+			{"name":"translations","type":"textarea","title":"Translations (JSON)"},
+			{"name":"single_language","type":"checkbox","title":"One language only"}
 		]}`),
 	}, {
 		Key: EntryClassKey, Name: "FormEntry", GroupName: "Forms", Icon: "inbox",

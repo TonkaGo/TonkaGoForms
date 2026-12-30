@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **Open the builder once after the update and select Install**, the form class has two new fields.
+- A form can save submissions in an object class of your project. Each form field names its object field, only suitable types are offered.
+- **Multilingual form** can be switched off. The builder then hides the language choice, the translations stay stored.
+- New formats: email address, phone number, web address, IBAN, Swiss social security number, letters and digits.
+- The preview tells how the CAPTCHA appears on the website.
 - A failed e-mail no longer shows the success message. The visitor gets the form back with the input and an error, also when submissions are saved in the CMS. The same applies to a form whose e-mail document has to be chosen again after the update to v1.0.0-rc.3. The entry is still saved. Actions that a project runs with `d.After` do not run then.
 - New `forms.Handle(c, d)` for own controllers: shows the form again with a message when a step fails. **Replace `c.Handle(d)`**, otherwise a failed e-mail leads to an error page.
 

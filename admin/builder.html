@@ -46,6 +46,10 @@
                     </select>
                   </label>
                   <p class="hint">{{t "Below this width every field gets its own row. The width of the form counts, not the window."}}</p>
+                  <div class="group" id="multilingual-row" hidden>
+                    <label class="checkbox"><input type="checkbox" name="multilingual"> {{t "Multilingual form"}}</label>
+                    <p class="hint">{{t "Switch this off if the form needs no translations. Texts you already translated stay stored."}}</p>
+                  </div>
                   <label class="checkbox"><input type="checkbox" name="captcha"> {{t "Protect with CAPTCHA"}}</label>
                   <p class="hint" id="captcha-missing" hidden>{{t "No CAPTCHA is set up. This form would refuse every submission."}}</p>
                   <div class="plugin-actions"><button type="button" class="is-small" id="captcha-open" hidden><span class="material-symbol" aria-hidden="true">shield</span> {{t "Set up CAPTCHA"}}</button></div>
@@ -58,6 +62,11 @@
                 <div class="item-body" hidden>
                   <label class="checkbox"><input type="checkbox" name="entries"> {{t "Save submissions in the CMS"}}</label>
                   <p class="hint">{{t "They are objects in the folder form-entries. Everyone who may view this folder can read them. Delete them when you no longer need them."}}</p>
+                  <div class="group" id="class-settings" hidden>
+                    <label>{{t "Object class"}}<select name="entry_class"></select></label>
+                    <p class="hint">{{t "With an own class you choose the object field in each form field. The object stays unpublished."}}</p>
+                    <p class="hint is-warning" id="class-hint" hidden></p>
+                  </div>
                   <div class="choice">
                     <span>{{t "Send an e-mail"}}<span class="hint" data-code></span></span>
                     <input name="mail" aria-label="{{t "Send an e-mail"}}" data-studio-reference="document" data-types="email" inputmode="numeric" maxlength="18">
@@ -105,6 +114,7 @@
                 <p>{{t "Add the first field to see the form here."}}</p>
               </div>
             </div>
+            <p class="hint" id="captcha-note" hidden></p>
           </section>
         </div>
       </div>
@@ -174,6 +184,7 @@
         <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
       </div>
       <label>{{t "Type"}}<select name="kind"></select></label>
+      <label data-for="object">{{t "Save in object field"}}<select name="object_field"></select></label>
       <div class="widths" role="group" aria-label="{{t "Width"}}">
         <span>{{t "Width"}}</span>
         <div class="document-panel-modes">
