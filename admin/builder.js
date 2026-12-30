@@ -335,7 +335,7 @@ function mark() {
 
 const delivers = () => settings.entries.checked || Number((lang ? after[""] : {mail: settings.mail.value}).mail) > 0 || settings.target.value !== "";
 function buttons() {
-  const ready = valid && !busy && project.installed && settings.title.value.trim() !== "";
+  const ready = valid && !busy && project.can_save && settings.title.value.trim() !== "";
   get("save").disabled = !ready;
   get("publish").disabled = !ready || !delivers();
   get("publish").title = ready && !delivers() ? t("Choose what happens with a submission.") : "";
@@ -565,7 +565,7 @@ function listForms() {
 async function start() {
   project = await call("start");
   project.types.forEach(type => { custom[type.name] = type; });
-  get("setup").hidden = project.installed;
+  get("setup").hidden = project.can_save;
   get("language").replaceChildren(...project.languages.map(l => new Option(l.name, l.code)));
   if (!project.languages.some(l => l.code === lang)) lang = "";
   showLanguage();
@@ -783,10 +783,6 @@ get("class-dialog").querySelector("form").onsubmit = async e => {
 };
 get("save").onclick = () => store(false);
 get("publish").onclick = () => store(true);
-get("install").onclick = async () => {
-  try { await call("setup", {}); await start(); listForms(); notice(t("Forms can now be saved."), "success"); buttons(); }
-  catch (error) { notice(error.message, "error"); }
-};
 get("load").onclick = () => {
   try {
     const loaded = JSON.parse(json.value), data = Array.isArray(loaded) ? loaded : loaded.fields;

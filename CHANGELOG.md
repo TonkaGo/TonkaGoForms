@@ -1,3 +1,10 @@
+## v1.0.0-rc.7
+
+Needs Core v1.0.0-rc.9 or later.
+
+- The builder no longer has an **Install** step. Saving a form creates the object class for forms, or adds the fields of a new version. The class for submissions is created only when a form saves them without an own object class. Both need the right to manage classes. Classes that exist already stay.
+- Rights on the folder `/forms` are enough to create a form once the folder exists. Before, this also needed the right to create objects at the top level.
+
 ## v1.0.0-rc.6
 
 Needs Core v1.0.0-rc.9 or later.

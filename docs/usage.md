@@ -10,11 +10,17 @@ right the preview. The buttons to save are at the bottom, as everywhere in Studi
 
 ## Create a form
 
-1. Open **Form builder**. On the first visit, choose **Install**. This creates the object classes for forms and submissions and needs the right to manage classes.
+1. Open **Form builder**.
 2. Select **New form** and enter a title. The key follows from it and stays the same after the first save.
 3. Select **Add field**, choose the type and enter a label. The key names the value in e-mails and submissions.
 4. Open **After sending** and choose at least one step.
 5. **Save draft** keeps your work private. **Publish** makes this version visible to visitors.
+
+The first save creates the object class `FormDefinition`, in which the CMS stores
+the forms. The class `FormEntry` for submissions follows with the first form that
+saves them without an own object class. Both need the right to manage classes, so
+an administrator saves the first form. The builder tells other users when a class
+is missing or from an older version.
 
 Change the order with the drag handle or the arrows. Click a field in the
 preview to open its settings. Ctrl+S saves a draft, **Discard** returns to the

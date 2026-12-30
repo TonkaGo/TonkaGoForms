@@ -100,7 +100,6 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	installed := f.complete(r, access, classes)
 	// Forms of an older version are listed before the update too.
 	exists := slices.ContainsFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == ClassKey })
 	saved := []entry{}
@@ -140,7 +139,9 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	return map[string]any{
 		"classes": entryClasses, "fits": f.typesFor(),
 		"manage_classes": access.Has(permissionClasses),
-		"installed":      installed, "forms": saved, "languages": languages,
+		// Saving creates or updates the classes for those who may do that.
+		"can_save": access.Has(permissionClasses) || f.complete(r, access, classes, formClass()),
+		"forms":    saved, "languages": languages,
 		"captcha": f.captcha(r, access),
 		"types":   translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
 	}, nil
@@ -169,29 +170,27 @@ func (f *Forms) siteLanguages(ctx context.Context) ([]language, error) {
 	return out, nil
 }
 
-// complete tells whether the object classes have all fields of this version.
-func (f *Forms) complete(r *http.Request, access bundle.Access, classes []bundle.ClassInfo) bool {
+// complete tells whether the class exists with all fields of this version.
+func (f *Forms) complete(r *http.Request, access bundle.Access, classes []bundle.ClassInfo, wanted bundle.SchemaClass) bool {
+	i := slices.IndexFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == wanted.Key })
+	if i < 0 {
+		return false
+	}
 	host, ok := f.host.(bundle.ObjectQueryHost)
-	for _, wanted := range schema().Classes {
-		i := slices.IndexFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == wanted.Key })
-		if i < 0 {
+	if !ok {
+		return true
+	}
+	detail, err := host.ClassDetail(r.Context(), access, classes[i].ID)
+	if err != nil || detail == nil {
+		return true // the user may not see the class, saving explains it
+	}
+	var definition struct {
+		Fields []struct{ Name string }
+	}
+	_ = json.Unmarshal(wanted.Definition, &definition) // constant
+	for _, field := range definition.Fields {
+		if !slices.ContainsFunc(detail.Fields, func(c bundle.ClassField) bool { return c.Name == field.Name }) {
 			return false
-		}
-		if !ok {
-			continue
-		}
-		detail, err := host.ClassDetail(r.Context(), access, classes[i].ID)
-		if err != nil || detail == nil {
-			continue // the user may not see the class, saving explains it
-		}
-		var definition struct {
-			Fields []struct{ Name string }
-		}
-		_ = json.Unmarshal(wanted.Definition, &definition) // constant
-		for _, field := range definition.Fields {
-			if !slices.ContainsFunc(detail.Fields, func(c bundle.ClassField) bool { return c.Name == field.Name }) {
-				return false
-			}
 		}
 	}
 	return true
@@ -365,159 +364,36 @@ func (f *Forms) test(r *http.Request, _ bundle.Access) (any, error) {
 	return map[string]any{"match": pattern.MatchString(strings.TrimSpace(input.Value))}, nil
 }
 
-// save writes the object with the rights of the user, like the object editor.
-func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
-	var input document
-	if err := readJSON(r, &input); err != nil {
-		return nil, err
-	}
-	next := input.content()
-	if next.Title == "" || len(next.Title) > 200 || len(next.SubmitLabel) > 100 || len(next.Message) > 500 || len(next.Redirect) > 300 || len(next.MailTo) > 1000 {
-		return nil, refuse(http.StatusUnprocessableEntity, "Enter a title and keep the texts short.")
-	}
-	if !validLanguages(next.Translations) {
-		return nil, refuse(http.StatusUnprocessableEntity, "A translation is too long or has an unknown language.")
-	}
-	if _, err := f.Definition("draft", next.Fields); err != nil {
-		return nil, err
-	}
-	mails := []int64{next.Mail}
-	for _, texts := range next.Translations {
-		if len(texts.SubmitLabel) > 100 || len(texts.Message) > 500 || len(texts.Redirect) > 300 {
-			return nil, refuse(http.StatusUnprocessableEntity, "A translation is too long or has an unknown language.")
-		}
-	}
-	redirects := []string{next.Redirect}
-	for _, language := range next.languages() {
-		mails = append(mails, next.Translations[language].Mail)
-		redirects = append(redirects, next.Translations[language].Redirect)
-	}
-	if next.Entries && next.EntryClass != "" {
-		if err := f.checkEntryClass(r.Context(), access, next); err != nil {
-			return nil, err
-		}
-	}
-	if next.Entries && next.EntryFolder != "" {
-		if _, ok := cleanFolder(next.EntryFolder); !ok {
-			return nil, refuse(http.StatusUnprocessableEntity, "The folder starts with a slash, for example /requests/contact.")
-		}
-		if err := f.checkFolder(r.Context(), access, next.EntryFolder); err != nil {
-			return nil, err
-		}
-	}
-	for _, redirect := range redirects {
-		id, ok := pageID(redirect)
-		if !ok {
-			continue
-		}
-		page, err := f.host.GetDocument(r.Context(), access, id)
-		if err != nil && !errors.Is(err, bundle.ErrNotFound) && !errors.Is(err, bundle.ErrForbidden) {
-			return nil, err
-		}
-		if err != nil || page == nil || page.Type != "document" {
-			return nil, refuse(http.StatusUnprocessableEntity, "Choose a page of the website.")
-		}
-	}
-	for _, id := range mails {
-		if id == 0 {
-			continue
-		}
-		// Editors use only an e-mail document they may see themselves.
-		page, err := f.host.GetDocument(r.Context(), access, id)
-		if err != nil && !errors.Is(err, bundle.ErrNotFound) && !errors.Is(err, bundle.ErrForbidden) {
-			return nil, err
-		}
-		if err != nil || page == nil || page.Type != "email" {
-			return nil, refuse(http.StatusUnprocessableEntity, "Choose an e-mail document.")
-		}
-	}
-	// The e-mail documents above are checked and viewable, so the build
-	// below honours them. The stored object keeps them as the checked
-	// mail_document relation, where the core verifies them again.
-	next.mailAllow = map[int64]bool{}
-	for _, id := range mails {
-		if id > 0 {
-			next.mailAllow[id] = true
-		}
-	}
-	// Each language can have its own page and e-mail, so all have to work.
-	versions := [][]string{nil}
-	for _, language := range next.languages() {
-		versions = append(versions, []string{language})
-	}
-	for _, languages := range versions {
-		if next.Target == "" && !next.in(languages).delivers() && !input.Publish {
-			continue
-		}
-		if _, err := f.build(r.Context(), next, Info{ID: input.ID, Key: input.Key, Title: next.Title}, languages); err != nil {
-			if _, ok := errors.AsType[*Problem](err); ok {
-				return nil, err
-			}
-			slog.WarnContext(r.Context(), "form target refused", "target", next.Target, "error", err)
-			return nil, refuse(http.StatusUnprocessableEntity, "The destination does not fit these fields.")
-		}
-	}
-	host, ok := f.host.(bundle.ObjectImportHost)
-	if !ok {
-		return nil, errors.New("forms: the core version is too old")
-	}
-	row := bundle.ObjectImport{ClassKey: ClassKey, ID: input.ID, Data: next.data(), Publish: input.Publish}
-	if input.ID > 0 {
-		state, err := f.state(r, access, input.ID)
-		if err != nil {
-			return nil, err
-		}
-		if state.Locked || readContent(state.Data).fingerprint() != input.Base {
-			return nil, bundle.ErrConflict
-		}
-	} else {
-		if !objectKey.MatchString(input.Key) {
-			return nil, refuse(http.StatusUnprocessableEntity, "The key has only lowercase letters, digits and hyphens.")
-		}
-		existing, err := host.ObjectID(r.Context(), access, Folder+"/"+input.Key)
-		if err != nil {
-			return nil, err
-		}
-		if existing > 0 {
-			return nil, refuse(http.StatusConflict, "Another form already uses this key.")
-		}
-		if _, err := f.host.EnsureFolder(r.Context(), access, Folder); err != nil {
-			return nil, err
-		}
-		row.ParentPath, row.Key = Folder, input.Key
-	}
-	result, err := host.ImportObject(r.Context(), access, row, false)
+// install creates the classes that the form needs, or adds the fields that an
+// older version lacks. The host checks the right to manage classes, others get
+// told whom to ask.
+func (f *Forms) install(r *http.Request, access bundle.Access, form content) error {
+	classes, err := f.host.Classes(r.Context())
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if input.Publish && result.Action == "unchanged" {
-		// The import has nothing to write when the draft is saved already.
-		if err := f.host.PublishObject(r.Context(), access, result.ID); err != nil {
-			return nil, err
-		}
+	wanted := []bundle.SchemaClass{formClass()}
+	if form.Entries && form.EntryClass == "" {
+		wanted = append(wanted, submissionClass())
 	}
-	f.registerTexts(r.Context(), access, next)
-	state, err := f.state(r, access, result.ID)
-	if err != nil {
-		return nil, err
+	wanted = slices.DeleteFunc(wanted, func(class bundle.SchemaClass) bool { return f.complete(r, access, classes, class) })
+	if len(wanted) == 0 {
+		return nil
 	}
-	return map[string]any{"id": result.ID, "key": state.Key, "base": next.fingerprint(), "published": state.Published}, nil
-}
-
-// setup installs the object class. It needs the right to manage classes.
-func (f *Forms) setup(r *http.Request, access bundle.Access) (any, error) {
 	host, ok := f.host.(bundle.SchemaHost)
 	if !ok {
-		return nil, errors.New("forms: the core version is too old")
+		return errors.New("forms: the core version is too old")
 	}
-	if err := host.InstallSchema(r.Context(), access, schema()); err != nil {
-		return nil, err
+	err = host.InstallSchema(r.Context(), access, bundle.Schema{Classes: wanted})
+	if errors.Is(err, bundle.ErrForbidden) || errors.Is(err, bundle.ErrNoAccess) {
+		return refuse(http.StatusForbidden, "The object classes for forms are missing or from an older version. Someone with the right to manage classes has to save this form once.")
 	}
-	return map[string]any{"installed": true}, nil
+	return err
 }
 
-func schema() bundle.Schema {
-	return bundle.Schema{Classes: []bundle.SchemaClass{{
+// formClass stores the forms themselves.
+func formClass() bundle.SchemaClass {
+	return bundle.SchemaClass{
 		Key: ClassKey, Name: "FormDefinition", GroupName: "Forms", Icon: "dynamic_form",
 		Definition: json.RawMessage(`{"fields":[
 			{"name":"title","type":"input","required":true,"title":"Title"},
@@ -535,12 +411,17 @@ func schema() bundle.Schema {
 			{"name":"translations","type":"textarea","title":"Translations (JSON)"},
 			{"name":"single_language","type":"checkbox","title":"One language only"}
 		]}`),
-	}, {
+	}
+}
+
+// submissionClass stores submissions of forms without an own class.
+func submissionClass() bundle.SchemaClass {
+	return bundle.SchemaClass{
 		Key: EntryClassKey, Name: "FormEntry", GroupName: "Forms", Icon: "inbox",
 		Definition: json.RawMessage(`{"fields":[
 			{"name":"form","type":"input","title":"Form"},
 			{"name":"summary","type":"textarea","title":"Submission"},
 			{"name":"values","type":"textarea","title":"Values (JSON)"}
 		]}`),
-	}}}
+	}
 }

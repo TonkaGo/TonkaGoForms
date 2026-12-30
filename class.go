@@ -2,6 +2,7 @@ package forms
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -117,57 +118,20 @@ func (f *Forms) saveClass(r *http.Request, access bundle.Access) (any, error) {
 	if err := readJSON(r, &input); err != nil {
 		return nil, err
 	}
-	host, ok := f.host.(bundle.SchemaHost)
-	if !ok {
-		return nil, errors.New("forms: the core version is too old")
-	}
 	if _, err := f.Definition("draft", string(input.Fields)); err != nil {
 		return nil, err
 	}
 	saved, _ := readLayout(string(input.Fields)) // checked above
-	var class *bundle.ClassDetail
-	key := input.Class
-	if key != "" {
-		var err error
-		if class, err = f.entryClass(r.Context(), access, key); err != nil {
-			return nil, err
-		}
-		if class == nil {
-			return nil, &Problem{Text: "Choose an object class that you may use."}
-		}
-	} else {
-		if !className.MatchString(input.Name) {
-			return nil, refuse(http.StatusUnprocessableEntity, "The class name starts with a letter and has only letters, digits and underscores.")
-		}
-		key = strings.ToLower(input.Name)
-		// The host would extend a class with this key instead.
-		classes, err := f.host.Classes(r.Context())
-		if err != nil {
-			return nil, err
-		}
-		if slices.ContainsFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == key || strings.EqualFold(c.Name, input.Name) }) {
-			return nil, refuse(http.StatusConflict, "Another class already uses this name.")
-		}
+	key, class, err := f.classToSave(r.Context(), access, input.Class, input.Name)
+	if err != nil {
+		return nil, err
 	}
 	assigned, missing := planFields(saved.Fields, class, f.typesFor(), input.Save)
 	if len(assigned) == 0 {
 		return nil, &Problem{Text: "Choose at least one field."}
 	}
-	if len(missing) > 0 {
-		definition, err := json.Marshal(map[string]any{"fields": missing})
-		if err != nil {
-			return nil, err
-		}
-		err = host.InstallSchema(r.Context(), access, bundle.Schema{Classes: []bundle.SchemaClass{{
-			Key: key, Name: input.Name, GroupName: "Forms", Icon: "inbox", Definition: definition,
-		}}})
-		if errors.Is(err, bundle.ErrForbidden) || errors.Is(err, bundle.ErrNoAccess) {
-			return nil, err
-		}
-		if err != nil {
-			slog.WarnContext(r.Context(), "object class of a form refused", "class", key, "error", err)
-			return nil, refuse(http.StatusUnprocessableEntity, "The class could not be saved. Add the fields in the class editor.")
-		}
+	if err := f.addFields(r.Context(), access, key, input.Name, missing); err != nil {
+		return nil, err
 	}
 	classes, err := f.host.Classes(r.Context())
 	if err != nil {
@@ -177,18 +141,74 @@ func (f *Forms) saveClass(r *http.Request, access bundle.Access) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Options from a select list cannot be added through the class.
-	complete := true
 	if class, err = f.entryClass(r.Context(), access, key); err != nil {
 		return nil, err
 	}
-	for _, field := range saved.Fields {
+	return map[string]any{
+		"class": key, "name": cmp.Or(input.Name, key), "assigned": assigned, "classes": offered,
+		"complete": hasAllOptions(saved.Fields, class, assigned),
+	}, nil
+}
+
+// classToSave returns the existing class with this key, or the key for a new
+// class with this name.
+func (f *Forms) classToSave(ctx context.Context, access bundle.Access, key, name string) (string, *bundle.ClassDetail, error) {
+	if key != "" {
+		class, err := f.entryClass(ctx, access, key)
+		if err != nil {
+			return "", nil, err
+		}
 		if class == nil {
-			break
+			return "", nil, &Problem{Text: "Choose an object class that you may use."}
 		}
-		if target := findField(class, assigned[field.Name]); target != nil && len(missingOptions(field, target)) > 0 {
-			complete = false
-		}
+		return key, class, nil
 	}
-	return map[string]any{"class": key, "name": cmp.Or(input.Name, key), "assigned": assigned, "classes": offered, "complete": complete}, nil
+	if !className.MatchString(name) {
+		return "", nil, refuse(http.StatusUnprocessableEntity, "The class name starts with a letter and has only letters, digits and underscores.")
+	}
+	key = strings.ToLower(name)
+	// The host would extend a class with this key instead.
+	classes, err := f.host.Classes(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if slices.ContainsFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == key || strings.EqualFold(c.Name, name) }) {
+		return "", nil, refuse(http.StatusConflict, "Another class already uses this name.")
+	}
+	return key, nil, nil
+}
+
+// addFields adds the missing fields to the class and creates it if needed.
+func (f *Forms) addFields(ctx context.Context, access bundle.Access, key, name string, missing []newField) error {
+	host, ok := f.host.(bundle.SchemaHost)
+	if !ok {
+		return errors.New("forms: the core version is too old")
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	definition, err := json.Marshal(map[string]any{"fields": missing})
+	if err != nil {
+		return err
+	}
+	err = host.InstallSchema(ctx, access, bundle.Schema{Classes: []bundle.SchemaClass{{
+		Key: key, Name: name, GroupName: "Forms", Icon: "inbox", Definition: definition,
+	}}})
+	if err == nil || errors.Is(err, bundle.ErrForbidden) || errors.Is(err, bundle.ErrNoAccess) {
+		return err
+	}
+	slog.WarnContext(ctx, "object class of a form refused", "class", key, "error", err)
+	return refuse(http.StatusUnprocessableEntity, "The class could not be saved. Add the fields in the class editor.")
+}
+
+// hasAllOptions tells whether the class accepts every choice of the form.
+// Options from a select list cannot be added through the class.
+func hasAllOptions(list []field, class *bundle.ClassDetail, assigned map[string]string) bool {
+	if class == nil {
+		return true
+	}
+	return !slices.ContainsFunc(list, func(f field) bool {
+		target := findField(class, assigned[f.Name])
+		return target != nil && len(missingOptions(f, target)) > 0
+	})
 }
