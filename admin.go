@@ -409,6 +409,15 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 			return nil, refuse(http.StatusUnprocessableEntity, "Choose an e-mail document.")
 		}
 	}
+	// The e-mail documents above are checked and viewable, so the build
+	// below honours them. The stored object keeps them as the checked
+	// mail_document relation, where the core verifies them again.
+	next.mailAllow = map[int64]bool{}
+	for _, id := range mails {
+		if id > 0 {
+			next.mailAllow[id] = true
+		}
+	}
 	// Each language can have its own page and e-mail, so all have to work.
 	versions := [][]string{nil}
 	for _, language := range slices.Sorted(maps.Keys(next.Translations)) {
@@ -419,8 +428,7 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 			continue
 		}
 		if _, err := f.build(r.Context(), next, Info{ID: input.ID, Key: input.Key, Title: next.Title}, languages); err != nil {
-			var problem *Problem
-			if errors.As(err, &problem) {
+			if _, ok := errors.AsType[*Problem](err); ok {
 				return nil, err
 			}
 			slog.WarnContext(r.Context(), "form target refused", "target", next.Target, "error", err)
@@ -496,7 +504,7 @@ func schema() bundle.Schema {
 			{"name":"message","type":"input","title":"Message after sending"},
 			{"name":"redirect","type":"input","title":"Page after sending"},
 			{"name":"entries","type":"checkbox","title":"Save submissions"},
-			{"name":"mail","type":"number","title":"E-mail document (ID)"},
+			{"name":"mail_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"E-mail documents"},
 			{"name":"mail_to","type":"input","title":"Recipients"},
 			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
 			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"},

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -83,9 +84,9 @@ func (h *fakeHost) ImportObject(_ context.Context, _ bundle.Access, row bundle.O
 	}
 	if row.ID == 0 {
 		row.ID = int64(len(h.objects) + 10)
-		h.objects[row.ID] = &bundle.ObjectState{Object: bundle.Object{ID: row.ID, Key: row.Key, Path: row.ParentPath + "/" + row.Key, ClassKey: row.ClassKey}}
+		h.objects[row.ID] = &bundle.ObjectState{ID: row.ID, Key: row.Key, Path: row.ParentPath + "/" + row.Key, ClassKey: row.ClassKey}
 	}
-	if maps.Equal(h.objects[row.ID].Data, row.Data) && h.objects[row.ID].Published {
+	if reflect.DeepEqual(h.objects[row.ID].Data, row.Data) && h.objects[row.ID].Published {
 		return bundle.ObjectImportResult{ID: row.ID, Action: "unchanged"}, nil
 	}
 	h.objects[row.ID].Data = row.Data
@@ -345,7 +346,7 @@ func TestAPI(t *testing.T) {
 	if _, body := call("GET", "start", ""); len(body["forms"].([]any)) != 1 || len(body["targets"].([]any)) != 3 {
 		t.Fatalf("start = %v", body)
 	}
-	host.objects[20] = &bundle.ObjectState{Object: bundle.Object{ID: 20, ClassKey: "customer", Published: true, Data: map[string]any{"fields": oneField}}}
+	host.objects[20] = &bundle.ObjectState{ID: 20, ClassKey: "customer", Published: true, Data: map[string]any{"fields": oneField}}
 	for _, id := range []string{"20", "99", "x"} {
 		if code, _ := call("GET", "form?id="+id, ""); code != 404 {
 			t.Errorf("open %s = %d", id, code)
@@ -369,8 +370,8 @@ func TestAPI(t *testing.T) {
 
 func TestBrick(t *testing.T) {
 	f, host := testForms(t)
-	host.objects[5] = &bundle.ObjectState{Object: bundle.Object{ID: 5, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: oneField, delivery: delivery{Target: "contact"}}.data()}}
-	host.objects[6] = &bundle.ObjectState{Object: bundle.Object{ID: 6, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: "{", delivery: delivery{Target: "contact"}}.data()}}
+	host.objects[5] = &bundle.ObjectState{ID: 5, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: oneField, Target: "contact"}.data()}
+	host.objects[6] = &bundle.ObjectState{ID: 6, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: "{", Target: "contact"}.data()}
 	brick := f.Brick("form")
 	for _, tc := range []struct {
 		value any

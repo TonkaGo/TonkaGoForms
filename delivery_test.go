@@ -72,7 +72,7 @@ func TestDeliverySteps(t *testing.T) {
 
 func TestEntriesAreSaved(t *testing.T) {
 	f, host := testForms(t)
-	d, err := f.build(t.Context(), content{Title: "Tour", delivery: delivery{Entries: true}, Fields: `[
+	d, err := f.build(t.Context(), content{Title: "Tour", Entries: true, Fields: `[
 		{"name":"name","kind":"text","label":"Name"},
 		{"name":"way","kind":"select","label":"Way","options":["Lake","Forest"]},
 		{"name":"news","kind":"checkbox","label":"News"}]`}, Info{ID: 3, Key: "tour", Title: "Tour"}, nil)
@@ -139,7 +139,7 @@ func TestCaptchaSettings(t *testing.T) {
 // An installation with the classes of an older version has to update them.
 func TestOldClassesNeedAnUpdate(t *testing.T) {
 	f, host := testForms(t)
-	host.objects[5] = &bundle.ObjectState{Object: bundle.Object{ID: 5, ClassKey: ClassKey, Data: map[string]any{"title": "Saved before"}}}
+	host.objects[5] = &bundle.ObjectState{ID: 5, ClassKey: ClassKey, Data: map[string]any{"title": "Saved before"}}
 	r := httptest.NewRequest(http.MethodGet, adminRoute+"/api/start", nil)
 	r.Header.Set("X-Test-User", "1")
 	for _, old := range []bool{false, true} {
@@ -162,7 +162,50 @@ func TestClearedValuesAreWritten(t *testing.T) {
 			t.Errorf("%s cannot be cleared", name)
 		}
 	}
-	if saved := readContent(content{delivery: delivery{Mail: 40}}.data()); saved.Mail != 40 {
+	if saved := readContent(content{Mail: 40}.data()); saved.Mail != 40 {
 		t.Errorf("mail = %d", saved.Mail)
+	}
+}
+
+// The e-mail documents are stored as one checked relation, so the core
+// verifies the view right on every save, and a form sends only to an
+// e-mail document from that checked set.
+func TestMailDocumentIsACheckedReference(t *testing.T) {
+	// The builder stores the default and the per-language e-mail
+	// documents together in the relation.
+	saved := content{Mail: 40, Translations: map[string]formTexts{"de": {Mail: 41}, "fr": {Mail: 40}}}
+	list, _ := saved.data()[mailField].([]any)
+	if len(list) != 2 {
+		t.Fatalf("mail_document = %v", saved.data()[mailField])
+	}
+	if first, _ := list[0].(map[string]any); first["type"] != "document" || first["id"] != int64(40) {
+		t.Errorf("default is not first: %v", list[0])
+	}
+
+	// A plain number from before the change is ignored, with a warning.
+	old := map[string]any{"mail": float64(55)}
+	if !needsMail(old) || readContent(old).Mail != 0 {
+		t.Error("an unchecked plain number is still used")
+	}
+
+	// The object editor could put a per-language id into the
+	// translations JSON without the core checking it. That id is not in
+	// the checked relation, so the form must not send to it.
+	f, _ := testForms(t)
+	data := map[string]any{
+		"title":         "T",
+		"entries":       true,
+		"fields":        `[{"name":"email","kind":"email","label":"E"}]`,
+		"mail_document": []any{map[string]any{"type": "document", "id": int64(40)}},
+		"translations":  `{"de":{"mail":99}}`,
+	}
+	d, err := f.build(t.Context(), readContent(data), Info{ID: 7, Key: "t", Title: "T"}, []string{"de"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mail := range d.Mails() {
+		if mail.DocumentID == 99 {
+			t.Errorf("a smuggled e-mail document was honoured: %+v", d.Mails())
+		}
 	}
 }

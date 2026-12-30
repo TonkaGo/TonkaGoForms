@@ -31,8 +31,7 @@ func (f *Forms) Page(siteKey, template, name, property string, configure Configu
 			return nil, errors.New("form site mismatch")
 		}
 		d, err := f.definition(name, info.Property(property), f.languages(ctx, info.Language))
-		var problem *Problem
-		if errors.As(err, &problem) {
+		if _, ok := errors.AsType[*Problem](err); ok {
 			slog.WarnContext(ctx, "form not shown", "form", name, "document", info.Path, "error", err)
 			return nil, nil
 		}

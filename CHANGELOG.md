@@ -1,3 +1,9 @@
+## v1.0.0-rc.3
+
+- **Action needed for forms that send an e-mail:** open the form in the builder, choose the e-mail document again and publish. Until then the form sends no e-mail and the log names it.
+- Security: the e-mail documents (the default one and every per-language one) are stored as a checked relation. The core verifies on every save, also in the object editor and in imports, that the user may view each; a form honours only e-mail documents from that checked set.
+- Built and tested with Core v1.0.0-rc.9 and Studio v1.0.0-rc.2; the manifest declares `min_core` and `min_studio`.
+
 ## v1.0.0-rc.2
 
 Needs Core v1.0.0-rc.8 and Studio commit `e5641c2` or later.
