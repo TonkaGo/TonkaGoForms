@@ -96,7 +96,7 @@ func TestOnlyMissingTranslationsAreRegistered(t *testing.T) {
 func TestPageAfterSending(t *testing.T) {
 	f, _ := testForms(t)
 	for redirect, want := range map[string]string{"41": "/en", "45": "", "/old/path": "/old/path"} {
-		d, err := f.build(t.Context(), content{Title: "A", Fields: oneField, delivery: delivery{Entries: true, Message: "Thanks", Redirect: redirect}}, Info{ID: 1}, nil)
+		d, err := f.build(t.Context(), content{Title: "A", Fields: oneField, Entries: true, Message: "Thanks", Redirect: redirect}, Info{ID: 1}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

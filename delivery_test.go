@@ -72,7 +72,7 @@ func TestDeliverySteps(t *testing.T) {
 
 func TestEntriesAreSaved(t *testing.T) {
 	f, host := testForms(t)
-	d, err := f.build(t.Context(), content{Title: "Tour", delivery: delivery{Entries: true}, Fields: `[
+	d, err := f.build(t.Context(), content{Title: "Tour", Entries: true, Fields: `[
 		{"name":"name","kind":"text","label":"Name"},
 		{"name":"way","kind":"select","label":"Way","options":["Lake","Forest"]},
 		{"name":"news","kind":"checkbox","label":"News"}]`}, Info{ID: 3, Key: "tour", Title: "Tour"}, nil)
@@ -139,7 +139,7 @@ func TestCaptchaSettings(t *testing.T) {
 // An installation with the classes of an older version has to update them.
 func TestOldClassesNeedAnUpdate(t *testing.T) {
 	f, host := testForms(t)
-	host.objects[5] = &bundle.ObjectState{Object: bundle.Object{ID: 5, ClassKey: ClassKey, Data: map[string]any{"title": "Saved before"}}}
+	host.objects[5] = &bundle.ObjectState{ID: 5, ClassKey: ClassKey, Data: map[string]any{"title": "Saved before"}}
 	r := httptest.NewRequest(http.MethodGet, adminRoute+"/api/start", nil)
 	r.Header.Set("X-Test-User", "1")
 	for _, old := range []bool{false, true} {
@@ -162,7 +162,7 @@ func TestClearedValuesAreWritten(t *testing.T) {
 			t.Errorf("%s cannot be cleared", name)
 		}
 	}
-	if saved := readContent(content{delivery: delivery{Mail: 40}}.data()); saved.Mail != 40 {
+	if saved := readContent(content{Mail: 40}.data()); saved.Mail != 40 {
 		t.Errorf("mail = %d", saved.Mail)
 	}
 }
@@ -173,7 +173,7 @@ func TestClearedValuesAreWritten(t *testing.T) {
 func TestMailDocumentIsACheckedReference(t *testing.T) {
 	// The builder stores the default and the per-language e-mail
 	// documents together in the relation.
-	saved := content{delivery: delivery{Mail: 40}, Translations: map[string]formTexts{"de": {Mail: 41}, "fr": {Mail: 40}}}
+	saved := content{Mail: 40, Translations: map[string]formTexts{"de": {Mail: 41}, "fr": {Mail: 40}}}
 	list, _ := saved.data()[mailField].([]any)
 	if len(list) != 2 {
 		t.Fatalf("mail_document = %v", saved.data()[mailField])

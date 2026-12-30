@@ -134,7 +134,7 @@ func (d delivery) data() map[string]any {
 // recipients reads plain addresses, separated by commas.
 func (d delivery) recipients() ([]string, bool) {
 	var out []string
-	for _, address := range strings.Split(d.MailTo, ",") {
+	for address := range strings.SplitSeq(d.MailTo, ",") {
 		address = strings.TrimSpace(address)
 		if address == "" {
 			continue

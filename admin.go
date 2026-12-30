@@ -428,8 +428,7 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 			continue
 		}
 		if _, err := f.build(r.Context(), next, Info{ID: input.ID, Key: input.Key, Title: next.Title}, languages); err != nil {
-			var problem *Problem
-			if errors.As(err, &problem) {
+			if _, ok := errors.AsType[*Problem](err); ok {
 				return nil, err
 			}
 			slog.WarnContext(r.Context(), "form target refused", "target", next.Target, "error", err)
