@@ -37,13 +37,14 @@
                   <label>{{t "Title"}}<input name="title" maxlength="120" required></label>
                   <label>{{t "Key"}}<input name="key" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*"></label>
                   <label><span>{{t "Button text"}}<span class="hint" data-code></span></span><input name="submit_label" maxlength="50"></label>
-                  <label>{{t "Fields share a row from"}}
-                    <select name="stack">
+                  <div class="choice">
+                    <span>{{t "Fields share a row from"}}</span>
+                    <select name="stack" data-studio-filter="{{t "Fields share a row from"}}">
                       <option value="small">350 px</option>
                       <option value="medium">480 px</option>
                       <option value="large">600 px</option>
                     </select>
-                  </label>
+                  </div>
                   <p class="hint">{{t "Below this width every field gets its own row. The width of the form counts, not the window."}}</p>
                   <div class="group" id="multilingual-row" hidden>
                     <label class="checkbox"><input type="checkbox" name="multilingual"> {{t "Multilingual form"}}</label>
@@ -61,12 +62,17 @@
                 <div class="item-body" hidden>
                   <label class="checkbox"><input type="checkbox" name="entries"> {{t "Save submissions in the CMS"}}</label>
                   <div class="group" id="folder-settings" hidden>
-                    <label>{{t "Folder of the submissions"}}<input name="entry_folder" maxlength="500" spellcheck="false"></label>
-                    <div class="plugin-actions"><button type="button" class="is-small" id="folder-pick"><span class="material-symbol" aria-hidden="true">folder_open</span> {{t "Choose folder"}}</button></div>
+                    <div class="choice">
+                      <span>{{t "Folder of the submissions"}}</span>
+                      <input name="entry_folder" aria-label="{{t "Folder of the submissions"}}" data-studio-reference="object" data-types="folder" data-path maxlength="500" spellcheck="false">
+                    </div>
                     <p class="hint">{{t "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them."}}</p>
                   </div>
                   <div class="group" id="class-settings" hidden>
-                    <label>{{t "Object class"}}<select name="entry_class"></select></label>
+                    <div class="choice">
+                      <span>{{t "Object class"}}</span>
+                      <select name="entry_class" data-studio-filter="{{t "Object class"}}"></select>
+                    </div>
                     <p class="hint">{{t "With an own class you choose the object field in each form field. The object stays unpublished."}}</p>
                     <p class="hint is-warning" id="class-hint" hidden></p>
                     <div class="plugin-actions">
@@ -82,7 +88,10 @@
                     <label>{{t "Recipients"}}<input name="mail_to" maxlength="500" placeholder="office@example.com" spellcheck="false"></label>
                     <p class="hint">{{t "Separate addresses with commas. If empty, the address of the e-mail document applies. The placeholder all_fields shows all answers."}}</p>
                   </div>
-                  <label id="target-row">{{t "Action of the project"}}<select name="target"></select></label>
+                  <div class="choice" id="target-row">
+                    <span>{{t "Action of the project"}}</span>
+                    <select name="target" data-studio-filter="{{t "Action of the project"}}"></select>
+                  </div>
                   <label><span>{{t "Message after sending"}}<span class="hint" data-code></span></span><textarea name="message" maxlength="250" rows="2"></textarea></label>
                   <div class="choice">
                     <span>{{t "Or continue on this page"}}<span class="hint" data-code></span></span>
