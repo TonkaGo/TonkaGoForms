@@ -191,6 +191,7 @@ function offerObjectFields(list) {
   const lost = entryClass() ? taken.filter(name => !name).length : 0;
   get("class-settings").hidden = get("folder-settings").hidden = !settings.entries.checked;
   settings.entry_folder.placeholder = "/form-entries/" + (settings.key.value.trim() || "…");
+  refreshStudioFields();
   get("class-hint").hidden = !lost;
   get("class-hint").textContent = t("Form fields that are not saved: %d").replace("%d", lost);
   get("class-new").hidden = !project.manage_classes;
@@ -488,6 +489,11 @@ function badge(published) {
   state.classList.toggle("is-success", !!published);
 }
 
+// The fields of the Studio learn of a value set from here by a change event.
+function refreshStudioFields() {
+  for (const field of settings) if (field.matches("[data-studio-reference], [data-studio-filter]")) field.dispatchEvent(new Event("change"));
+}
+
 function offerClasses(chosen) {
   const classes = settings.entry_class;
   classes.replaceChildren(new Option(t("Standard: all answers as text"), ""), ...project.classes.map(c => new Option(c.name, c.key)));
@@ -748,15 +754,6 @@ function askClass(extend) {
   get("class-problem").hidden = true;
   get("class-dialog").showModal();
 }
-get("folder-pick").onclick = async () => {
-  try {
-    const picked = await bridge("select", {kinds: ["object"], types: {object: ["folder"]}});
-    if (!picked) return;
-    settings.entry_folder.value = picked.path;
-    touched();
-    buttons();
-  } catch (error) { notice(t("Enter the path of the folder."), "error"); }
-};
 get("class-new").onclick = () => askClass(false);
 get("class-extend").onclick = () => askClass(true);
 get("class-close").onclick = () => get("class-dialog").close();

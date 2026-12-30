@@ -197,12 +197,10 @@
     "Choose at least one field.": "Wähle mindestens ein Feld.",
     "The class could not be saved. Add the fields in the class editor.": "Die Klasse konnte nicht gespeichert werden. Ergänze die Felder im Klasseneditor.",
     "Folder of the submissions": "Ordner der Einsendungen",
-    "Choose folder": "Ordner wählen",
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Wer diesen Ordner ansehen darf, kann die Einsendungen lesen. Ein fehlender Ordner wird angelegt. Lösche die Einsendungen, wenn du sie nicht mehr brauchst.",
     "The folder starts with a slash, for example /requests/contact.": "Der Ordner beginnt mit einem Schrägstrich, zum Beispiel /anfragen/kontakt.",
     "Choose a folder in which you may create objects.": "Wähle einen Ordner, in dem du Objekte anlegen darfst.",
-    "Choose a folder, not an object.": "Wähle einen Ordner, kein Objekt.",
-    "Enter the path of the folder.": "Gib den Pfad des Ordners ein."
+    "Choose a folder, not an object.": "Wähle einen Ordner, kein Objekt."
   },
   "fr": {
     "Form builder": "Créateur de formulaires",
@@ -402,12 +400,10 @@
     "Choose at least one field.": "Choisissez au moins un champ.",
     "The class could not be saved. Add the fields in the class editor.": "La classe n'a pas pu être enregistrée. Ajoutez les champs dans l'éditeur de classes.",
     "Folder of the submissions": "Dossier des envois",
-    "Choose folder": "Choisir un dossier",
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Toute personne pouvant voir ce dossier peut lire les envois. Un dossier manquant est créé. Supprimez les envois quand vous n'en avez plus besoin.",
     "The folder starts with a slash, for example /requests/contact.": "Le dossier commence par une barre oblique, par exemple /demandes/contact.",
     "Choose a folder in which you may create objects.": "Choisissez un dossier dans lequel vous pouvez créer des objets.",
-    "Choose a folder, not an object.": "Choisissez un dossier, pas un objet.",
-    "Enter the path of the folder.": "Saisissez le chemin du dossier."
+    "Choose a folder, not an object.": "Choisissez un dossier, pas un objet."
   },
   "it": {
     "Form builder": "Generatore di moduli",
@@ -607,12 +603,10 @@
     "Choose at least one field.": "Scegli almeno un campo.",
     "The class could not be saved. Add the fields in the class editor.": "Non è stato possibile salvare la classe. Aggiungi i campi nell'editor delle classi.",
     "Folder of the submissions": "Cartella degli invii",
-    "Choose folder": "Scegli cartella",
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Chi può vedere questa cartella può leggere gli invii. Una cartella mancante viene creata. Elimina gli invii quando non servono più.",
     "The folder starts with a slash, for example /requests/contact.": "La cartella inizia con una barra, per esempio /richieste/contatto.",
     "Choose a folder in which you may create objects.": "Scegli una cartella in cui puoi creare oggetti.",
-    "Choose a folder, not an object.": "Scegli una cartella, non un oggetto.",
-    "Enter the path of the folder.": "Inserisci il percorso della cartella."
+    "Choose a folder, not an object.": "Scegli una cartella, non un oggetto."
   },
   "es": {
     "Form builder": "Creador de formularios",
@@ -812,11 +806,9 @@
     "Choose at least one field.": "Elige al menos un campo.",
     "The class could not be saved. Add the fields in the class editor.": "No se pudo guardar la clase. Añade los campos en el editor de clases.",
     "Folder of the submissions": "Carpeta de los envíos",
-    "Choose folder": "Elegir carpeta",
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Quien pueda ver esta carpeta puede leer los envíos. Si la carpeta no existe, se crea. Borra los envíos cuando ya no los necesites.",
     "The folder starts with a slash, for example /requests/contact.": "La carpeta empieza con una barra, por ejemplo /solicitudes/contacto.",
     "Choose a folder in which you may create objects.": "Elige una carpeta en la que puedas crear objetos.",
-    "Choose a folder, not an object.": "Elige una carpeta, no un objeto.",
-    "Enter the path of the folder.": "Introduce la ruta de la carpeta."
+    "Choose a folder, not an object.": "Elige una carpeta, no un objeto."
   }
 }

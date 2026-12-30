@@ -1,3 +1,10 @@
+## v1.0.0-rc.8
+
+Needs Core v1.0.0-rc.9 and Studio v1.0.0-rc.4 or later.
+
+- The folder of the submissions uses the reference field of the Studio, like the e-mail and the page: drop a folder from the tree, select it or type a path. The separate button is gone. Saved forms stay as they are.
+- The object class, the action and the width in the settings use the dropdown of the Studio.
+
 ## v1.0.0-rc.7
 
 Needs Core v1.0.0-rc.9 or later.
