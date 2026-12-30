@@ -139,7 +139,8 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 	}
 	return map[string]any{
 		"classes": entryClasses, "fits": f.typesFor(),
-		"installed": installed, "forms": saved, "languages": languages,
+		"manage_classes": access.Has(permissionClasses),
+		"installed":      installed, "forms": saved, "languages": languages,
 		"captcha": f.captcha(r, access),
 		"types":   translated(f.typeList), "checks": translated(f.checkList), "targets": translated(f.targetList),
 	}, nil

@@ -33,6 +33,7 @@ type fakeHost struct {
 	captcha   bundle.CaptchaSettings
 	old       bool
 	classes   []bundle.ClassDetail
+	schemas   []bundle.Schema
 }
 
 func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
@@ -46,7 +47,7 @@ func (h *fakeHost) Classes(context.Context) ([]bundle.ClassInfo, error) {
 	if h.installed {
 		list := []bundle.ClassInfo{{Key: ClassKey, ID: 1}, {Key: EntryClassKey, ID: 2}}
 		for _, class := range h.classes {
-			list = append(list, bundle.ClassInfo{Key: class.Key, ID: class.ID})
+			list = append(list, bundle.ClassInfo{Key: class.Key, Name: class.Name, ID: class.ID})
 		}
 		return list, nil
 	}
@@ -102,9 +103,34 @@ func (h *fakeHost) PublishObject(_ context.Context, _ bundle.Access, id int64) e
 	h.published = append(h.published, id)
 	return nil
 }
-func (h *fakeHost) InstallSchema(context.Context, bundle.Access, bundle.Schema) error {
+func (h *fakeHost) InstallSchema(_ context.Context, _ bundle.Access, wanted bundle.Schema) error {
 	if h.forbidden {
 		return bundle.ErrForbidden
+	}
+	h.schemas = append(h.schemas, wanted)
+	for _, class := range wanted.Classes {
+		if class.Key == ClassKey || class.Key == EntryClassKey {
+			continue
+		}
+		i := slices.IndexFunc(h.classes, func(c bundle.ClassDetail) bool { return c.Key == class.Key })
+		if i < 0 {
+			i = len(h.classes)
+			h.classes = append(h.classes, bundle.ClassDetail{ID: int64(i + 3), Key: class.Key, Name: class.Name})
+		}
+		var definition struct{ Fields []newField }
+		if err := json.Unmarshal(class.Definition, &definition); err != nil {
+			return err
+		}
+		for _, field := range definition.Fields {
+			target := findField(&h.classes[i], field.Name)
+			if target == nil {
+				h.classes[i].Fields = append(h.classes[i].Fields, bundle.ClassField{Name: field.Name, Type: field.Type, Title: field.Title})
+				target = findField(&h.classes[i], field.Name)
+			}
+			for _, option := range field.Options {
+				target.Options = append(target.Options, bundle.ClassOption{Value: option})
+			}
+		}
 	}
 	h.installed = true
 	return nil
@@ -422,6 +448,7 @@ func TestTexts(t *testing.T) {
 		"forms.go":           {`&Problem\{Text: "([^"]+)"`},
 		"bundle.go":          {`Label: "([^"]+)"`},
 		"entries.go":         {`Text: "([^"]+)"`},
+		"class.go":           {`Text: "([^"]+)"`, `refuse\([^,]+, "([^"]+)"\)`},
 	} {
 		source, err := os.ReadFile(name)
 		if err != nil {

@@ -27,7 +27,7 @@ var (
 // Manifest describes the bundle.
 func (f *Forms) Manifest() tonkago.BundleManifest {
 	return tonkago.BundleManifest{
-		Key: "forms", Name: "TonkaGoForms", Version: "1.0.0-rc.4", Description: "Build native form definitions",
+		Key: "forms", Name: "TonkaGoForms", Version: "1.0.0-rc.5", Description: "Build native form definitions",
 		MinCore: "1.0.0-rc.9", MinStudio: "1.0.0-rc.2",
 		Permissions:       []string{permissionManage},
 		PermissionCatalog: []tonkago.BundlePermission{{Key: permissionManage, Label: "Manage forms"}},
@@ -43,6 +43,7 @@ func (f *Forms) Manifest() tonkago.BundleManifest {
 			{Method: "POST", Path: adminRoute + "/api/save"},
 			{Method: "POST", Path: adminRoute + "/api/setup"},
 			{Method: "POST", Path: adminRoute + "/api/captcha"},
+			{Method: "POST", Path: adminRoute + "/api/class"},
 		},
 	}
 }
@@ -84,6 +85,7 @@ func (f *Forms) AdminHandler() http.Handler {
 	mux.HandleFunc("POST "+adminRoute+"/api/save", f.answer(f.save))
 	mux.HandleFunc("POST "+adminRoute+"/api/setup", f.answer(f.setup))
 	mux.HandleFunc("POST "+adminRoute+"/api/captcha", f.answer(f.saveCaptcha))
+	mux.HandleFunc("POST "+adminRoute+"/api/class", f.answer(f.saveClass))
 	return mux
 }
 
