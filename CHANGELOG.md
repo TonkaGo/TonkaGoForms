@@ -1,7 +1,7 @@
 ## Unreleased
 
 - **Open the builder once after the update and select Install**, the form class has two new fields.
-- A form can save submissions in an object class of your project. Each form field names its object field, only suitable types are offered.
+- A form can save submissions in an object class of your project. Each form field names its object field, only suitable types are offered. A required object field makes the form field required too.
 - **Multilingual form** can be switched off. The builder then hides the language choice, the translations stay stored.
 - New formats: email address, phone number, web address, IBAN, Swiss social security number, letters and digits.
 - The preview tells how the CAPTCHA appears on the website.

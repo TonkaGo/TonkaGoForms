@@ -186,11 +186,22 @@ function offerObjectFields(list) {
       select.dataset.offered = signature;
     }
     select.value = own;
+    requireField(row, offered.some(f => f.name === own && f.required));
   }
   const lost = entryClass() ? taken.filter(name => !name).length : 0;
   get("class-settings").hidden = !settings.entries.checked;
   get("class-hint").hidden = !lost;
   get("class-hint").textContent = t("Form fields that are not saved: %d").replace("%d", lost);
+}
+// requireField fixes the switch while the object field is required. Afterwards
+// the own choice applies again.
+function requireField(row, must) {
+  const input = row.elements.required;
+  if (must && !input.disabled) row.dataset.required = input.checked ? "1" : "";
+  if (must) input.checked = true;
+  else if (input.disabled) input.checked = row.dataset.required === "1";
+  input.disabled = must;
+  row.querySelector("[data-must]").hidden = !must;
 }
 // Fields whose key is the name of an object field are matched at once.
 function matchObjectFields() {

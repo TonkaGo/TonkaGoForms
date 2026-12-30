@@ -42,6 +42,8 @@ type objectField struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`
 	Type  string `json:"type"`
+	// Required makes the form field required too.
+	Required bool `json:"required"`
 }
 
 // objectClass is a class in which a form can save submissions.
@@ -65,7 +67,7 @@ func (f *Forms) entryClasses(ctx context.Context, access bundle.Access, classes 
 		class := objectClass{Key: detail.Key, Name: cmp.Or(detail.Name, detail.Key)}
 		for _, field := range detail.Fields {
 			if !field.Locked && storable(field.Type) {
-				class.Fields = append(class.Fields, objectField{Name: field.Name, Title: cmp.Or(field.Title, field.Name), Type: field.Type})
+				class.Fields = append(class.Fields, objectField{Name: field.Name, Title: cmp.Or(field.Title, field.Name), Type: field.Type, Required: field.Required})
 			}
 		}
 		if len(class.Fields) > 0 {
@@ -141,6 +143,9 @@ func (f *Forms) checkEntryClass(ctx context.Context, access bundle.Access, chose
 		target := findField(class, field.ObjectField)
 		if target == nil || target.Locked || !slices.Contains(types[string(field.Kind)], target.Type) {
 			return &Problem{Field: i + 1, Text: "The object field is missing or does not fit this field type."}
+		}
+		if target.Required && !field.Required {
+			return &Problem{Field: i + 1, Text: "The object field is required. Make this form field required too."}
 		}
 		if used[target.Name] {
 			return &Problem{Field: i + 1, Text: "Another field is already saved in this object field."}

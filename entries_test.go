@@ -22,6 +22,7 @@ func inquiry() bundle.ClassDetail {
 		{Name: "news", Type: "checkbox"},
 		{Name: "way", Type: "select", Options: []bundle.ClassOption{{Value: "Lake"}, {Value: "Forest"}}},
 		{Name: "extras", Type: "multiselect", Options: []bundle.ClassOption{{Value: "a"}, {Value: "b"}}},
+		{Name: "must", Type: "input", Required: true},
 		{Name: "secret", Type: "password"},
 		{Name: "intern", Type: "input", Locked: true},
 	}}
@@ -52,6 +53,7 @@ func TestOwnEntryClass(t *testing.T) {
 		"wrong type":        {"inquiry", one(`"kind":"text","object_field":"count"`)},
 		"lines in one line": {"inquiry", one(`"kind":"textarea","object_field":"name"`)},
 		"password":          {"inquiry", one(`"kind":"text","object_field":"secret"`)},
+		"not required":      {"inquiry", one(`"kind":"text","object_field":"must"`)},
 		"locked":            {"inquiry", one(`"kind":"text","object_field":"intern"`)},
 		"other options":     {"inquiry", one(`"kind":"select","options":["Lake","Sea"],"object_field":"way"`)},
 		"used twice":        {"inquiry", `[{"name":"a","kind":"text","label":"A","object_field":"name"},{"name":"b","kind":"text","label":"B","object_field":"name"}]`},
@@ -59,6 +61,9 @@ func TestOwnEntryClass(t *testing.T) {
 		if code, _ := save(tc[0], tc[1]); code != http.StatusUnprocessableEntity {
 			t.Errorf("%s = %d", name, code)
 		}
+	}
+	if code, answer := request(t, f, "save", `{"title":"R","key":"r","entries":true,"entry_class":"inquiry","fields":`+one(`"kind":"text","required":true,"object_field":"must"`)+`}`); code != http.StatusOK {
+		t.Errorf("required = %d %v", code, answer)
 	}
 	host.forbidden = true
 	if code, _ := save("inquiry", inquiryFields); code != http.StatusUnprocessableEntity {
@@ -107,7 +112,7 @@ func TestOfferedClasses(t *testing.T) {
 		return w.Body.String()
 	}
 	body := start()
-	for text, want := range map[string]bool{`"key":"inquiry"`: true, `"name":"way"`: true, `"key":"photo"`: false, `"secret"`: false, `"intern"`: false, `"key":"` + ClassKey: false} {
+	for text, want := range map[string]bool{`"key":"inquiry"`: true, `"name":"way"`: true, `"required":true`: true, `"key":"photo"`: false, `"secret"`: false, `"intern"`: false, `"key":"` + ClassKey: false} {
 		if strings.Contains(body, text) != want {
 			t.Errorf("%s offered = %v", text, !want)
 		}

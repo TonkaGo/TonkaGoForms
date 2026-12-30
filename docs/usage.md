@@ -88,6 +88,7 @@ key equals the name of an object field are matched at once.
 
 - For a select, gender or multiselect field the keys of the options must exist in the object field too.
 - A form field without an object field is not saved. The builder shows how many there are.
+- If the object field is required, the form field is required too and the switch is fixed. After you choose another object field, your own choice applies again.
 - The object is not published and lies in the same folder. Required object fields are checked when you publish it.
 - A translatable object field gets the value in the language of the page.
 - If someone removes a used object field from the class, the form shows an error and saves nothing. The server log then tells you to open the form in the builder.

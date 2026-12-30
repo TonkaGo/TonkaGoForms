@@ -180,7 +180,9 @@
     "The object field is missing or does not fit this field type.": "Das Objektfeld fehlt oder passt nicht zu diesem Feldtyp.",
     "Another field is already saved in this object field.": "Ein anderes Feld wird schon in diesem Objektfeld gespeichert.",
     "The keys of the options must be options of the object field too.": "Die Schlüssel der Optionen müssen auch Optionen des Objektfelds sein.",
-    "Choose the object field for at least one form field.": "Wähle für mindestens ein Formularfeld das Objektfeld."
+    "Choose the object field for at least one form field.": "Wähle für mindestens ein Formularfeld das Objektfeld.",
+    "The object field is required, so this field is required too.": "Das Objektfeld ist ein Pflichtfeld, darum ist es auch dieses Feld.",
+    "The object field is required. Make this form field required too.": "Das Objektfeld ist ein Pflichtfeld. Mache auch dieses Formularfeld zum Pflichtfeld."
   },
   "fr": {
     "Form builder": "Créateur de formulaires",
@@ -363,7 +365,9 @@
     "The object field is missing or does not fit this field type.": "Le champ d’objet manque ou ne convient pas à ce type de champ.",
     "Another field is already saved in this object field.": "Un autre champ est déjà enregistré dans ce champ d’objet.",
     "The keys of the options must be options of the object field too.": "Les clés des options doivent aussi être des options du champ d’objet.",
-    "Choose the object field for at least one form field.": "Choisissez le champ d’objet pour au moins un champ du formulaire."
+    "Choose the object field for at least one form field.": "Choisissez le champ d’objet pour au moins un champ du formulaire.",
+    "The object field is required, so this field is required too.": "Le champ d’objet est obligatoire, ce champ l’est donc aussi.",
+    "The object field is required. Make this form field required too.": "Le champ d’objet est obligatoire. Rendez aussi ce champ du formulaire obligatoire."
   },
   "it": {
     "Form builder": "Generatore di moduli",
@@ -546,7 +550,9 @@
     "The object field is missing or does not fit this field type.": "Il campo dell’oggetto manca o non è adatto a questo tipo di campo.",
     "Another field is already saved in this object field.": "Un altro campo viene già salvato in questo campo dell’oggetto.",
     "The keys of the options must be options of the object field too.": "Le chiavi delle opzioni devono essere anche opzioni del campo dell’oggetto.",
-    "Choose the object field for at least one form field.": "Scegli il campo dell’oggetto per almeno un campo del modulo."
+    "Choose the object field for at least one form field.": "Scegli il campo dell’oggetto per almeno un campo del modulo.",
+    "The object field is required, so this field is required too.": "Il campo dell’oggetto è obbligatorio, quindi lo è anche questo campo.",
+    "The object field is required. Make this form field required too.": "Il campo dell’oggetto è obbligatorio. Rendi obbligatorio anche questo campo del modulo."
   },
   "es": {
     "Form builder": "Creador de formularios",
@@ -729,6 +735,8 @@
     "The object field is missing or does not fit this field type.": "El campo del objeto falta o no encaja con este tipo de campo.",
     "Another field is already saved in this object field.": "Otro campo ya se guarda en este campo del objeto.",
     "The keys of the options must be options of the object field too.": "Las claves de las opciones también deben ser opciones del campo del objeto.",
-    "Choose the object field for at least one form field.": "Elige el campo del objeto para al menos un campo del formulario."
+    "Choose the object field for at least one form field.": "Elige el campo del objeto para al menos un campo del formulario.",
+    "The object field is required, so this field is required too.": "El campo del objeto es obligatorio, así que este campo también lo es.",
+    "The object field is required. Make this form field required too.": "El campo del objeto es obligatorio. Haz obligatorio también este campo del formulario."
   }
 }
