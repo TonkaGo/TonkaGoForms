@@ -34,6 +34,8 @@ type fakeHost struct {
 	old       bool
 	classes   []bundle.ClassDetail
 	schemas   []bundle.Schema
+	// writable limits Can to these paths, nil allows all.
+	writable []string
 }
 
 func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
@@ -41,6 +43,12 @@ func (h *fakeHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
 		return bundle.Access{}, bundle.ErrNoAccess
 	}
 	return bundle.Access{}, nil
+}
+func (h *fakeHost) Can(_ context.Context, _ bundle.Access, kind, path, right string) (bool, error) {
+	if kind != bundle.KindObject || right != bundle.RightCreate {
+		return false, nil
+	}
+	return h.writable == nil || slices.Contains(h.writable, path), nil
 }
 func (h *fakeHost) SystemAccess(string) bundle.Access { return bundle.Access{} }
 func (h *fakeHost) Classes(context.Context) ([]bundle.ClassInfo, error) {
@@ -449,6 +457,7 @@ func TestTexts(t *testing.T) {
 		"bundle.go":          {`Label: "([^"]+)"`},
 		"entries.go":         {`Text: "([^"]+)"`},
 		"class.go":           {`Text: "([^"]+)"`, `refuse\([^,]+, "([^"]+)"\)`},
+		"folder.go":          {`refuse\([^,]+, "([^"]+)"\)`},
 	} {
 		source, err := os.ReadFile(name)
 		if err != nil {

@@ -189,7 +189,8 @@ function offerObjectFields(list) {
     requireField(row, offered.some(f => f.name === own && f.required));
   }
   const lost = entryClass() ? taken.filter(name => !name).length : 0;
-  get("class-settings").hidden = !settings.entries.checked;
+  get("class-settings").hidden = get("folder-settings").hidden = !settings.entries.checked;
+  settings.entry_folder.placeholder = "/form-entries/" + (settings.key.value.trim() || "…");
   get("class-hint").hidden = !lost;
   get("class-hint").textContent = t("Form fields that are not saved: %d").replace("%d", lost);
   get("class-new").hidden = !project.manage_classes;
@@ -499,7 +500,7 @@ function fill(form) {
   stored = form;
   current = {id: form.id || 0, base: form.base || ""};
   const saved = Array.isArray(form.fields) ? {fields: form.fields} : form.fields || {};
-  for (const name of ["title", "key", "mail_to"]) settings[name].value = form[name] || "";
+  for (const name of ["title", "key", "mail_to", "entry_folder"]) settings[name].value = form[name] || "";
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
   settings.stack.value = saved.stack || "medium";
   settings.multilingual.checked = !form.single_language;
@@ -605,7 +606,7 @@ async function store(publish) {
     const others = afterwards(), {submit_label, message, redirect, mail} = after[""];
     const form = {
       key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: others,
-      target: settings.target.value, entries: settings.entries.checked, entry_class: settings.entry_class.value, single_language: !settings.multilingual.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
+      target: settings.target.value, entries: settings.entries.checked, entry_class: settings.entry_class.value, entry_folder: settings.entry_folder.value.trim(), single_language: !settings.multilingual.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
       message, redirect, captcha: settings.captcha.checked,
     };
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
@@ -747,6 +748,15 @@ function askClass(extend) {
   get("class-problem").hidden = true;
   get("class-dialog").showModal();
 }
+get("folder-pick").onclick = async () => {
+  try {
+    const picked = await bridge("select", {kinds: ["object"], types: {object: ["folder"]}});
+    if (!picked) return;
+    settings.entry_folder.value = picked.path;
+    touched();
+    buttons();
+  } catch (error) { notice(t("Enter the path of the folder."), "error"); }
+};
 get("class-new").onclick = () => askClass(false);
 get("class-extend").onclick = () => askClass(true);
 get("class-close").onclick = () => get("class-dialog").close();

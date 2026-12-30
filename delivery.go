@@ -40,6 +40,9 @@ type delivery struct {
 	Entries bool `json:"entries"`
 	// EntryClass is the object class for them, "" is EntryClassKey.
 	EntryClass string `json:"entry_class"`
+	// EntryFolder is the path of the object folder for them, "" is a folder
+	// with the key of the form in EntryFolder.
+	EntryFolder string `json:"entry_folder"`
 	// Mail is the id of an e-mail document, MailTo a list of recipients.
 	// Without recipients the mail goes to the address of the document.
 	Mail   int64  `json:"mail"`
@@ -58,7 +61,7 @@ func (d delivery) delivers() bool { return d.Entries || d.Mail > 0 }
 func readDelivery(data map[string]any) delivery {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	flag := func(name string) bool { value, _ := data[name].(bool); return value }
-	out := delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha")}
+	out := delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), EntryFolder: text("entry_folder"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha")}
 	// The default e-mail document is the first checked relation entry.
 	if list, _ := data[mailField].([]any); len(list) > 0 {
 		if reference, _ := list[0].(map[string]any); reference["type"] == "document" {
@@ -130,7 +133,7 @@ func mailDocuments(defaultMail int64, perLanguage []int64) []any {
 // content.data stores as the checked mail_document relation. Zero and
 // empty texts overwrite; a missing value would keep the old one.
 func (d delivery) data() map[string]any {
-	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
+	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "entry_folder": d.EntryFolder, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
 }
 
 // recipients reads plain addresses, separated by commas.
@@ -207,10 +210,17 @@ func (f *Forms) deliver(d *form.Definition, saved content, info Info) error {
 		d.Mail(message)
 	}
 	if chosen.Entries {
+		folder, ok := cleanFolder(chosen.EntryFolder)
+		if !ok {
+			return &Problem{Text: "The folder starts with a slash, for example /requests/contact."}
+		}
+		if folder == "" {
+			folder = EntryFolder + "/" + info.Key
+		}
 		targets := objectFields(saved.Fields)
 		// Before the mail: a failed mail must not lose the submission.
 		d.Before(func(ctx context.Context, s *form.Submission) error {
-			return f.saveEntry(ctx, d, s, info, chosen.EntryClass, targets)
+			return f.saveEntry(ctx, d, s, info, folder, chosen.EntryClass, targets)
 		})
 	}
 	return nil
@@ -219,9 +229,9 @@ func (f *Forms) deliver(d *form.Definition, saved content, info Info) error {
 // saveEntry stores a submission as an unpublished object, in the class of the
 // project when the form has one. Visitors have no rights on objects and never
 // see it.
-func (f *Forms) saveEntry(ctx context.Context, d *form.Definition, s *form.Submission, info Info, class string, targets map[string]string) error {
+func (f *Forms) saveEntry(ctx context.Context, d *form.Definition, s *form.Submission, info Info, folder, class string, targets map[string]string) error {
 	access := f.host.SystemAccess("save form entry")
-	parent, err := f.host.EnsureFolder(ctx, access, EntryFolder+"/"+info.Key)
+	parent, err := f.host.EnsureFolder(ctx, access, folder)
 	if err != nil {
 		return fmt.Errorf("folder for form entries: %w", err)
 	}

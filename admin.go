@@ -276,6 +276,9 @@ type document struct {
 func (d document) content() content {
 	steps := d.delivery
 	steps.Message, steps.Redirect, steps.MailTo = strings.TrimSpace(steps.Message), strings.TrimSpace(steps.Redirect), strings.TrimSpace(steps.MailTo)
+	if folder, ok := cleanFolder(steps.EntryFolder); ok {
+		steps.EntryFolder = folder
+	}
 	translations := map[string]formTexts{}
 	for language, texts := range d.Translations {
 		texts = formTexts{SubmitLabel: strings.TrimSpace(texts.SubmitLabel), Message: strings.TrimSpace(texts.Message), Redirect: strings.TrimSpace(texts.Redirect), Mail: texts.Mail}
@@ -391,6 +394,14 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	}
 	if next.Entries && next.EntryClass != "" {
 		if err := f.checkEntryClass(r.Context(), access, next); err != nil {
+			return nil, err
+		}
+	}
+	if next.Entries && next.EntryFolder != "" {
+		if _, ok := cleanFolder(next.EntryFolder); !ok {
+			return nil, refuse(http.StatusUnprocessableEntity, "The folder starts with a slash, for example /requests/contact.")
+		}
+		if err := f.checkFolder(r.Context(), access, next.EntryFolder); err != nil {
 			return nil, err
 		}
 	}
@@ -516,6 +527,7 @@ func schema() bundle.Schema {
 			{"name":"redirect","type":"input","title":"Page after sending"},
 			{"name":"entries","type":"checkbox","title":"Save submissions"},
 			{"name":"entry_class","type":"input","title":"Object class of the submissions"},
+			{"name":"entry_folder","type":"input","title":"Folder of the submissions"},
 			{"name":"mail_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"E-mail documents"},
 			{"name":"mail_to","type":"input","title":"Recipients"},
 			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
