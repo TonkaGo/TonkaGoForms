@@ -458,6 +458,7 @@ func TestTexts(t *testing.T) {
 		"admin/builder.html": {`\{\{t "([^"]+)"\}\}`},
 		"admin/builder.js":   {`\bt\("([^"]+)"\)`, `\? "([A-Z][^"]+)"`, `: "([A-Z][a-z][^"]*)"`, `\["([A-Z][^"]+)"`, `", "([A-Z][^"]+\.)"\]`},
 		"admin.go":           {`Text: "([^"]+)"`, `Text +=\s"([^"]+)"`, `refuse\([^,]+, "([^"]+)"\)`},
+		"save.go":            {`refuse\([^,]+, "([^"]+)"\)`},
 		"delivery.go":        {`Text: "([^"]+)"`},
 		"definition.go":      {`Text: "([^"]+)"`, `return "([A-Z][^"]+)"`, `return nil, "([A-Z][^"]+)"`, `unfit = "([^"]+)"`},
 		"forms.go":           {`&Problem\{Text: "([^"]+)"`},
