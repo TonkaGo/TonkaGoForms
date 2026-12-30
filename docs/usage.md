@@ -71,8 +71,9 @@ who tries again then creates a second entry.
 the rights of this folder before you publish the form. The CMS never deletes
 submissions by itself. Delete them when you no longer need them.
 
-**Own object class:** Create a class with the fields you want, then choose it under
-**Object class**. Each form field now has **Save in object field**. The list shows
+**Own object class:** Choose **Create class from this form** to get a class with a
+matching field for each form field, already assigned. Or create a class with the
+fields you want yourself and choose it under **Object class**. Each form field now has **Save in object field**. The list shows
 only object fields of a suitable type that no other form field uses. Fields whose
 key equals the name of an object field are matched at once.
 
@@ -89,6 +90,9 @@ key equals the name of an object field are matched at once.
 - For a select, gender or multiselect field the keys of the options must exist in the object field too.
 - A form field without an object field is not saved. The builder shows how many there are.
 - If the object field is required, the form field is required too and the switch is fixed. After you choose another object field, your own choice applies again.
+- **Add missing fields to the class** appears when form fields have no object field or options are missing. It adds them to the chosen class and assigns them. Existing fields and saved objects stay as they are.
+- New object fields are not required, the form checks required fields itself. Set **Required** in the class if editors must fill them too.
+- Both buttons need the right to manage classes. The class changes at once, save the form to use it.
 - The object is not published and lies in the same folder. Required object fields are checked when you publish it.
 - A translatable object field gets the value in the language of the page.
 - If someone removes a used object field from the class, the form shows an error and saves nothing. The server log then tells you to open the form in the builder.

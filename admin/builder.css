@@ -85,3 +85,10 @@ body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
 #preview .tonkago-form-field.is-chosen { outline: 2px solid var(--tonkago-color-primary); outline-offset: .35rem; }
 @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
 @media (max-width: 960px) { .builder { grid-template-columns: minmax(0, 1fr); } .stage { position: static; } }
+
+.class-fields {
+  display: grid;
+  gap: var(--tonkago-space-1);
+  max-height: 40vh;
+  overflow-y: auto;
+}

@@ -192,6 +192,13 @@ function offerObjectFields(list) {
   get("class-settings").hidden = !settings.entries.checked;
   get("class-hint").hidden = !lost;
   get("class-hint").textContent = t("Form fields that are not saved: %d").replace("%d", lost);
+  get("class-new").hidden = !project.manage_classes;
+  get("class-extend").hidden = !project.manage_classes || !known || !lost && !list.some(lacksOptions);
+}
+// lacksOptions tells that the object field does not accept every option yet.
+function lacksOptions(row) {
+  const target = objectFieldsFor(row).find(f => f.name === row.dataset.object);
+  return !!target?.options && target.type !== "gender" && fits(row.elements.kind.value, "options") && filledOptions(row).some(node => !target.options.includes(valueOf(node)));
 }
 // requireField fixes the switch while the object field is required. Afterwards
 // the own choice applies again.
@@ -332,6 +339,7 @@ function buttons() {
   get("publish").disabled = !ready || !delivers();
   get("publish").title = ready && !delivers() ? t("Choose what happens with a submission.") : "";
   get("discard").disabled = busy || !dirty;
+  get("class-new").disabled = get("class-extend").disabled = !valid || busy;
   get("export").disabled = !valid;
   settings.key.readOnly = current.id > 0;
   get("name").textContent = settings.title.value.trim() || t("New form");
@@ -479,6 +487,13 @@ function badge(published) {
   state.classList.toggle("is-success", !!published);
 }
 
+function offerClasses(chosen) {
+  const classes = settings.entry_class;
+  classes.replaceChildren(new Option(t("Standard: all answers as text"), ""), ...project.classes.map(c => new Option(c.name, c.key)));
+  if (chosen && !project.classes.some(c => c.key === chosen)) classes.add(new Option(chosen, chosen));
+  classes.value = chosen;
+}
+
 // fill shows a form, without one it starts empty.
 function fill(form) {
   stored = form;
@@ -488,10 +503,7 @@ function fill(form) {
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
   settings.stack.value = saved.stack || "medium";
   settings.multilingual.checked = !form.single_language;
-  const classes = settings.entry_class;
-  classes.replaceChildren(new Option(t("Standard: all answers as text"), ""), ...project.classes.map(c => new Option(c.name, c.key)));
-  if (form.entry_class && !project.classes.some(c => c.key === form.entry_class)) classes.add(new Option(form.entry_class, form.entry_class));
-  classes.value = form.entry_class || "";
+  offerClasses(form.entry_class || "");
   after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: String(form.mail || "")}};
   for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail: String(texts.mail || "")};
   // A new form starts with the texts that all languages fall back to.
@@ -709,6 +721,55 @@ get("captcha").querySelector("form").onsubmit = async e => {
   } catch (error) { get("captcha-problem").textContent = error.message; get("captcha-problem").hidden = false; }
   captcha.secret.value = "";
   get("captcha-save").disabled = false;
+};
+// The class dialog lists the form fields that would get an object field. The
+// server finds the names and types and never changes an existing field.
+const plain = text => text.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue").replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+let extending = false;
+function askClass(extend) {
+  const form = get("class-dialog").querySelector("form").elements, list = rows().filter(row => !extend || !row.dataset.object);
+  extending = extend;
+  get("class-title").textContent = t(extend ? "Add missing fields to the class" : "Create class from this form");
+  get("class-info").textContent = t(extend ? "Existing fields and saved objects stay as they are. Missing options are added too." : "The class gets one field for each chosen form field, with the matching type.");
+  get("class-save").textContent = t(extend ? "Add" : "Create");
+  get("class-name").hidden = extend;
+  form.name.required = !extend;
+  form.name.value = extend ? "" : plain(settings.title.value).split(/[^a-zA-Z0-9]+/).filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join("").replace(/^[0-9]+/, "").slice(0, 64);
+  get("class-fields").replaceChildren(...list.map(row => {
+    const label = document.createElement("label"), input = document.createElement("input"), kind = document.createElement("small"), key = row.elements.key.value.trim();
+    label.className = "settings-check";
+    Object.assign(input, {type: "checkbox", value: key, checked: true});
+    kind.className = "hint";
+    kind.textContent = row.elements.kind.selectedOptions[0].textContent;
+    label.append(input, " " + (row.texts[""].label || key) + " ", kind);
+    return label;
+  }));
+  get("class-problem").hidden = true;
+  get("class-dialog").showModal();
+}
+get("class-new").onclick = () => askClass(false);
+get("class-extend").onclick = () => askClass(true);
+get("class-close").onclick = () => get("class-dialog").close();
+get("class-dialog").querySelector("form").onsubmit = async e => {
+  e.preventDefault();
+  const save = Array.from(get("class-fields").querySelectorAll("input:checked"), input => input.value);
+  get("class-save").disabled = true;
+  try {
+    const list = definition();
+    // A new class replaces the choices for another one.
+    if (!extending) (Array.isArray(list) ? list : list.fields).forEach(f => { delete f.object_field; });
+    const answer = await call("class", {class: extending ? entryClass() : "", name: extending ? "" : e.target.elements.name.value.trim(), fields: list, save});
+    project.classes = answer.classes;
+    offerClasses(answer.class);
+    rows().forEach(row => { row.dataset.object = answer.assigned[row.elements.key.value.trim()] || ""; });
+    get("class-dialog").close();
+    change();
+    notice(t(!answer.complete ? "Some options are missing. The object field takes them from a select list, add them there." : extending ? "The class is up to date. Save the form to use it." : "The class is created. Save the form to use it."), answer.complete ? "success" : "warning");
+  } catch (error) {
+    get("class-problem").textContent = (error.field ? t("Field %d").replace("%d", error.field) + ": " : "") + error.message;
+    get("class-problem").hidden = false;
+  }
+  get("class-save").disabled = false;
 };
 get("save").onclick = () => store(false);
 get("publish").onclick = () => store(true);

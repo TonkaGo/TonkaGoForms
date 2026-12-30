@@ -1,3 +1,7 @@
+## Unreleased
+
+- The builder creates an object class from the form: one field of the matching type for each form field, already assigned. It also adds missing fields and options to a class that is in use. Existing fields and saved objects stay as they are. Both need the right to manage classes. A class with its own layout can be extended with the Core version after v1.0.0-rc.10, before that the builder refers to the class editor.
+
 ## v1.0.0-rc.4
 
 Needs Core v1.0.0-rc.9 or later. Core v1.0.0-rc.10 also fills placeholders in the text fields of e-mail templates.

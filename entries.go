@@ -44,6 +44,8 @@ type objectField struct {
 	Type  string `json:"type"`
 	// Required makes the form field required too.
 	Required bool `json:"required"`
+	// Options are the only accepted values, nil accepts all.
+	Options []string `json:"options,omitempty"`
 }
 
 // objectClass is a class in which a form can save submissions.
@@ -67,7 +69,8 @@ func (f *Forms) entryClasses(ctx context.Context, access bundle.Access, classes 
 		class := objectClass{Key: detail.Key, Name: cmp.Or(detail.Name, detail.Key)}
 		for _, field := range detail.Fields {
 			if !field.Locked && storable(field.Type) {
-				class.Fields = append(class.Fields, objectField{Name: field.Name, Title: cmp.Or(field.Title, field.Name), Type: field.Type, Required: field.Required})
+				options, _ := allowedValues(&field)
+				class.Fields = append(class.Fields, objectField{Name: field.Name, Title: cmp.Or(field.Title, field.Name), Type: field.Type, Required: field.Required, Options: options})
 			}
 		}
 		if len(class.Fields) > 0 {

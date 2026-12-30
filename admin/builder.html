@@ -66,6 +66,10 @@
                     <label>{{t "Object class"}}<select name="entry_class"></select></label>
                     <p class="hint">{{t "With an own class you choose the object field in each form field. The object stays unpublished."}}</p>
                     <p class="hint is-warning" id="class-hint" hidden></p>
+                    <div class="plugin-actions">
+                      <button type="button" class="is-small" id="class-new" hidden><span class="material-symbol" aria-hidden="true">add</span> {{t "Create class from this form"}}</button>
+                      <button type="button" class="is-small" id="class-extend" hidden><span class="material-symbol" aria-hidden="true">sync</span> {{t "Add missing fields to the class"}}</button>
+                    </div>
                   </div>
                   <div class="choice">
                     <span>{{t "Send an e-mail"}}<span class="hint" data-code></span></span>
@@ -157,6 +161,19 @@
     <div class="plugin-actions">
       <button type="button" id="captcha-close">{{t "Cancel"}}</button>
       <button type="submit" class="primary" id="captcha-save">{{t "Save"}}</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="studio-dialog" id="class-dialog" aria-labelledby="class-title">
+  <form autocomplete="off">
+    <h2 id="class-title"></h2>
+    <p class="hint" id="class-info"></p>
+    <p class="plugin-notice is-error" id="class-problem" role="alert" hidden></p>
+    <div class="studio-field" id="class-name"><label for="class-name-input">{{t "Class name"}}</label><input id="class-name-input" name="name" maxlength="64" pattern="[a-zA-Z][a-zA-Z0-9_]*" spellcheck="false"><small>{{t "Letters, digits and underscores only."}}</small></div>
+    <div class="class-fields" id="class-fields" role="group" aria-label="{{t "Fields"}}"></div>
+    <div class="plugin-actions">
+      <button type="button" id="class-close">{{t "Cancel"}}</button>
+      <button type="submit" class="primary" id="class-save"></button>
     </div>
   </form>
 </dialog>
