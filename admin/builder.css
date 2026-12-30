@@ -14,6 +14,8 @@ body.plugin-page { height: 100vh; min-height: 0; overflow: hidden; }
 .choice .token-list { min-width: 0; }
 .choice > span { color: var(--tonkago-color-text-muted); font-weight: 600; }
 .item-body .hint { margin-top: calc(-1 * var(--tonkago-space-2)); font-size: .76rem; }
+.item-body .hint.is-warning { color: var(--tonkago-color-danger); }
+#captcha-note { margin: 0 var(--tonkago-space-3) var(--tonkago-space-3); text-align: center; }
 #captcha .plugin-notice { margin: 0; }
 .form-entry { position: relative; }
 .form-entry > .settings-workspace-item { padding-right: 2.2rem; }

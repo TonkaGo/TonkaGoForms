@@ -15,10 +15,10 @@ the CMS, send an e-mail or hand it to project code.
 
 ## Installation
 
-Use Core v1.0.0-rc.8 or later and Studio commit `e5641c2` or later.
+Use Core v1.0.0-rc.9 or later and Studio v1.0.0-rc.2 or later.
 
 ```sh
-go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.2
+go get github.com/TonkaGo/TonkaGoForms@v1.0.0-rc.4
 ```
 
 Create the bundle and register it with the [form brick](docs/brick.md):

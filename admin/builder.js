@@ -17,7 +17,13 @@ const presets = [
   ["Any text", "", ""],
   ["Swiss postcode", "[1-9][0-9]{3}", "Enter a postcode with 4 digits."],
   ["German postcode", "[0-9]{5}", "Enter a postcode with 5 digits."],
+  ["Email address", "[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}", "Enter a valid email address."],
+  ["Phone number", "\\+?[0-9 \\(\\)\\/.\\-]{5,30}", "Enter a valid phone number."],
+  ["Web address with https", "https?:\\/\\/[^\\s\\/]+\\.[^\\s]+", "Enter an address that starts with https://."],
+  ["IBAN", "[A-Z]{2}[0-9]{2}( ?[A-Z0-9]){11,30}", "Enter a valid IBAN."],
+  ["Swiss social security number", "756\\.?[0-9]{4}\\.?[0-9]{4}\\.?[0-9]{2}", "Enter a number such as 756.1234.5678.97."],
   ["Digits only", "[0-9]+", "Use digits only."],
+  ["Letters and digits", "[\\p{L}0-9]+", "Use letters and digits only."],
   ["Letters only", "[\\p{L} .'\\-]+", "Use letters only."],
 ];
 const textual = ["text", "textarea", "email", "tel", "url"];
@@ -27,7 +33,7 @@ const json = get("json");
 const rows = () => Array.from(fields.children);
 const custom = {};
 let ownKey = false;
-let csrf = "", project = {checks: [], targets: [], forms: [], languages: []}, current = {id: 0, base: ""}, stored = {}, dirty = false, busy = false, valid = false;
+let csrf = "", project = {checks: [], targets: [], forms: [], languages: [], classes: [], fits: {}}, current = {id: 0, base: ""}, stored = {}, dirty = false, busy = false, valid = false;
 
 // Texts exist per language, "" is the default language of the website. The same
 // inputs show the chosen one, everything else applies to all languages.
@@ -120,10 +126,11 @@ function displayTexts() {
   display(settings, formTexts, after);
   displayCode(document);
 }
+const multilingual = () => settings.multilingual.checked && project.languages.length > 1;
 const defaultCode = () => project.languages.find(l => l.default)?.code || "";
 // displayCode names the language next to each text, as in the object editor.
 function displayCode(root) {
-  const code = project.languages.length > 1 ? " (" + (lang || defaultCode()).toUpperCase() + ")" : "";
+  const code = multilingual() ? " (" + (lang || defaultCode()).toUpperCase() + ")" : "";
   root.querySelectorAll("[data-code]").forEach(mark => { mark.textContent = code; });
 }
 // showLanguage tells the picker of the Studio about a change from here.
@@ -155,9 +162,54 @@ function fits(kind, part) {
     case "range": return !!own || kind === "number";
     case "length": case "pattern": return !!own || textual.includes(kind);
     case "placeholder": return !!own || textual.includes(kind) || kind === "number" || kind === "select";
+    case "object": return entryClass() !== "" && !!project.fits[kind];
     case "checks": return project.checks.length > 0 && kind !== "checkbox" && kind !== "checkboxes";
   }
   return false;
+}
+
+// A form can save submissions in a class of the project. Each field then names
+// the object field, row.dataset.object, and only suitable ones are offered.
+const entryClass = () => settings.entries.checked ? settings.entry_class.value : "";
+const objectFieldsFor = row => (project.classes.find(c => c.key === entryClass())?.fields || []).filter(f => (project.fits[row.elements.kind.value] || []).includes(f.type));
+function offerObjectFields(list) {
+  const known = project.classes.some(c => c.key === entryClass());
+  if (known) list.forEach(row => { if (!objectFieldsFor(row).some(f => f.name === row.dataset.object)) row.dataset.object = ""; });
+  const taken = list.map(row => row.dataset.object);
+  for (const row of list) {
+    const own = row.dataset.object, select = row.elements.object_field;
+    // Without the right on the class the saved choice stays as it is.
+    const offered = known ? objectFieldsFor(row).filter(f => f.name === own || !taken.includes(f.name)) : own ? [{name: own, title: own}] : [];
+    const signature = JSON.stringify(offered);
+    if (select.dataset.offered !== signature) {
+      select.replaceChildren(new Option(t("Do not save"), ""), ...offered.map(f => new Option(f.title === f.name ? f.name : f.title + " (" + f.name + ")", f.name)));
+      select.dataset.offered = signature;
+    }
+    select.value = own;
+    requireField(row, offered.some(f => f.name === own && f.required));
+  }
+  const lost = entryClass() ? taken.filter(name => !name).length : 0;
+  get("class-settings").hidden = !settings.entries.checked;
+  get("class-hint").hidden = !lost;
+  get("class-hint").textContent = t("Form fields that are not saved: %d").replace("%d", lost);
+}
+// requireField fixes the switch while the object field is required. Afterwards
+// the own choice applies again.
+function requireField(row, must) {
+  const input = row.elements.required;
+  if (must && !input.disabled) row.dataset.required = input.checked ? "1" : "";
+  if (must) input.checked = true;
+  else if (input.disabled) input.checked = row.dataset.required === "1";
+  input.disabled = must;
+  row.querySelector("[data-must]").hidden = !must;
+}
+// Fields whose key is the name of an object field are matched at once.
+function matchObjectFields() {
+  const list = rows();
+  for (const row of list) {
+    const name = row.elements.key.value.trim();
+    if (!row.dataset.object && objectFieldsFor(row).some(f => f.name === name) && !list.some(other => other.dataset.object === name)) row.dataset.object = name;
+  }
 }
 
 async function call(path, body) {
@@ -201,6 +253,7 @@ function read(row) {
   const text = name => { const value = name in base ? base[name] : el[name].value.trim(); if (value) out[name] = value; };
   const number = name => { if (el[name].value !== "") out[name] = Number(el[name].value); };
   if (row.dataset.width !== "12") out.width = Number(row.dataset.width);
+  if (fits(kind, "object") && row.dataset.object) out.object_field = row.dataset.object;
   text("help");
   if (fits(kind, "placeholder")) text("placeholder");
   if (fits(kind, "options")) out.options = optionsOf(row);
@@ -232,6 +285,8 @@ function definition() {
 
 function show() {
   const list = rows();
+  offerObjectFields(list);
+  get("language-row").hidden = !multilingual();
   list.forEach((row, i) => {
     const el = row.elements, width = Number(row.dataset.width);
     row.querySelectorAll("[data-for]").forEach(part => { part.hidden = !fits(el.kind.value, part.dataset.for); });
@@ -284,6 +339,9 @@ function buttons() {
   get("mail-settings").hidden = !settings.mail.value && !Object.entries(after).some(([language, texts]) => language !== lang && texts.mail);
   get("captcha-open").hidden = !settings.captcha.checked || !project.captcha?.editable;
   get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
+  const provider = settings.captcha.checked && project.captcha?.provider;
+  get("captcha-note").hidden = !provider;
+  get("captcha-note").textContent = provider === "recaptcha-v3" ? t("reCAPTCHA v3 is invisible. The website only shows its badge at the bottom right.") : t("The CAPTCHA appears on the website, not in this preview.");
   get("steps").textContent = delivers() ? "" : t("not set");
 }
 
@@ -355,6 +413,8 @@ function append(f) {
     label.append(input, " " + check.label);
     row.querySelector(".checks").append(label);
   });
+  row.dataset.object = f.object_field || "";
+  el.object_field.addEventListener("input", () => { row.dataset.object = el.object_field.value; });
   row.dataset.width = f.width || 12;
   row.querySelectorAll("[data-width]").forEach(button => button.onclick = () => { row.dataset.width = button.dataset.width; change(); });
   row.querySelector(".item-open").onclick = () => open(row.classList.contains("is-open") ? null : row);
@@ -427,10 +487,15 @@ function fill(form) {
   for (const name of ["title", "key", "mail_to"]) settings[name].value = form[name] || "";
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
   settings.stack.value = saved.stack || "medium";
+  settings.multilingual.checked = !form.single_language;
+  const classes = settings.entry_class;
+  classes.replaceChildren(new Option(t("Standard: all answers as text"), ""), ...project.classes.map(c => new Option(c.name, c.key)));
+  if (form.entry_class && !project.classes.some(c => c.key === form.entry_class)) classes.add(new Option(form.entry_class, form.entry_class));
+  classes.value = form.entry_class || "";
   after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: String(form.mail || "")}};
   for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail: String(texts.mail || "")};
   // A new form starts with the texts that all languages fall back to.
-  if (!current.id) lang = "";
+  if (!current.id || !multilingual()) lang = "";
   const target = settings.target;
   target.replaceChildren(new Option(t("None"), ""));
   project.targets.forEach(entry => target.add(new Option(entry.label, entry.name)));
@@ -491,7 +556,7 @@ async function start() {
   get("language").replaceChildren(...project.languages.map(l => new Option(l.name, l.code)));
   if (!project.languages.some(l => l.code === lang)) lang = "";
   showLanguage();
-  get("language-row").hidden = project.languages.length < 2;
+  get("multilingual-row").hidden = project.languages.length < 2;
 }
 
 const mayLeave = async () => !dirty || await bridge("confirm", {title: t("Form builder"), message: t("Discard the unsaved changes?"), confirm_label: t("Discard")});
@@ -528,7 +593,7 @@ async function store(publish) {
     const others = afterwards(), {submit_label, message, redirect, mail} = after[""];
     const form = {
       key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: others,
-      target: settings.target.value, entries: settings.entries.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
+      target: settings.target.value, entries: settings.entries.checked, entry_class: settings.entry_class.value, single_language: !settings.multilingual.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
       message, redirect, captcha: settings.captcha.checked,
     };
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
@@ -542,7 +607,7 @@ async function store(publish) {
     await start();
     listForms();
     notice(t(publish ? "The form is published." : "The draft is saved. Visitors see the published version."), "success");
-  } catch (error) { notice(error.message, "error"); }
+  } catch (error) { notice((error.field ? t("Field %d").replace("%d", error.field) + ": " : "") + error.message, "error"); }
   busy = false;
   buttons();
 }
@@ -556,7 +621,9 @@ get("settings").oninput = e => {
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
   }
   touched();
-  if (e.target.name === "stack") show(); else if (e.target.name === "submit_label") refresh(); else buttons();
+  if (e.target.name === "entries" || e.target.name === "entry_class") matchObjectFields();
+  if (e.target.name === "multilingual") speak("");
+  else if (["stack", "entries", "entry_class"].includes(e.target.name)) show(); else if (e.target.name === "submit_label") refresh(); else buttons();
 };
 function touched() { dirty = true; notice(""); }
 document.querySelectorAll("#settings .item").forEach(item => {

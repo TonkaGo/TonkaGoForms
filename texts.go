@@ -41,7 +41,7 @@ func (c content) texts(languages []string) []string {
 // already, so a failure only goes to the log.
 func (f *Forms) registerTexts(ctx context.Context, access bundle.Access, saved content) {
 	host, ok := f.host.(bundle.TranslationHost)
-	if !ok {
+	if !ok || saved.SingleLanguage {
 		return
 	}
 	known, err := f.siteLanguages(ctx)

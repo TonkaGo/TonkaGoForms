@@ -38,6 +38,8 @@ type delivery struct {
 	Target string `json:"target"`
 	// Entries saves submissions as objects.
 	Entries bool `json:"entries"`
+	// EntryClass is the object class for them, "" is EntryClassKey.
+	EntryClass string `json:"entry_class"`
 	// Mail is the id of an e-mail document, MailTo a list of recipients.
 	// Without recipients the mail goes to the address of the document.
 	Mail   int64  `json:"mail"`
@@ -56,7 +58,7 @@ func (d delivery) delivers() bool { return d.Entries || d.Mail > 0 }
 func readDelivery(data map[string]any) delivery {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	flag := func(name string) bool { value, _ := data[name].(bool); return value }
-	out := delivery{Target: text("target"), Entries: flag("entries"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha")}
+	out := delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha")}
 	// The default e-mail document is the first checked relation entry.
 	if list, _ := data[mailField].([]any); len(list) > 0 {
 		if reference, _ := list[0].(map[string]any); reference["type"] == "document" {
@@ -128,7 +130,7 @@ func mailDocuments(defaultMail int64, perLanguage []int64) []any {
 // content.data stores as the checked mail_document relation. Zero and
 // empty texts overwrite; a missing value would keep the old one.
 func (d delivery) data() map[string]any {
-	return map[string]any{"target": d.Target, "entries": d.Entries, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
+	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
 }
 
 // recipients reads plain addresses, separated by commas.
@@ -174,7 +176,8 @@ func (f *Forms) pageAddress(ctx context.Context, id int64) string {
 }
 
 // deliver adds the chosen steps to the form.
-func (f *Forms) deliver(d *form.Definition, chosen delivery, info Info) error {
+func (f *Forms) deliver(d *form.Definition, saved content, info Info) error {
+	chosen := saved.delivery
 	if chosen.Message != "" {
 		d.Flash(chosen.Message)
 	}
@@ -204,33 +207,52 @@ func (f *Forms) deliver(d *form.Definition, chosen delivery, info Info) error {
 		d.Mail(message)
 	}
 	if chosen.Entries {
+		targets := objectFields(saved.Fields)
 		// Before the mail: a failed mail must not lose the submission.
-		d.Before(func(ctx context.Context, s *form.Submission) error { return f.saveEntry(ctx, d, s, info) })
+		d.Before(func(ctx context.Context, s *form.Submission) error {
+			return f.saveEntry(ctx, d, s, info, chosen.EntryClass, targets)
+		})
 	}
 	return nil
 }
 
-// saveEntry stores a submission as an unpublished object. Visitors have no
-// rights on objects and never see it.
-func (f *Forms) saveEntry(ctx context.Context, d *form.Definition, s *form.Submission, info Info) error {
+// saveEntry stores a submission as an unpublished object, in the class of the
+// project when the form has one. Visitors have no rights on objects and never
+// see it.
+func (f *Forms) saveEntry(ctx context.Context, d *form.Definition, s *form.Submission, info Info, class string, targets map[string]string) error {
 	access := f.host.SystemAccess("save form entry")
 	parent, err := f.host.EnsureFolder(ctx, access, EntryFolder+"/"+info.Key)
 	if err != nil {
 		return fmt.Errorf("folder for form entries: %w", err)
 	}
-	values, err := json.Marshal(s.Values)
+	var data map[string]any
+	if class != "" {
+		if data, err = f.objectData(ctx, access, s, class, targets); err != nil {
+			// The server log hides error texts, so the message tells what to do.
+			slog.ErrorContext(ctx, "form entry not saved: the object class or one of its fields is missing, open the form in the form builder", "form", info.ID, "error", err)
+		}
+	} else {
+		class = EntryClassKey
+		data, err = entryData(d, s, info)
+	}
 	if err != nil {
 		return fmt.Errorf("form entry: %w", err)
 	}
 	_, err = f.host.CreateObject(ctx, access, bundle.NewObject{
-		ParentID: &parent, ClassKey: EntryClassKey, Key: time.Now().UTC().Format("20060102-150405-") + strings.ToLower(rand.Text()[:8]),
-		Data: map[string]any{"form": info.Title, "summary": summary(d, s), "values": string(values)},
+		ParentID: &parent, ClassKey: class, Key: time.Now().UTC().Format("20060102-150405-") + strings.ToLower(rand.Text()[:8]),
+		Data: data,
 	})
 	if err != nil {
 		return fmt.Errorf("save form entry: %w", err)
 	}
 	slog.InfoContext(ctx, "form entry saved", "form", info.ID)
 	return nil
+}
+
+// entryData is a submission in the class of this bundle.
+func entryData(d *form.Definition, s *form.Submission, info Info) (map[string]any, error) {
+	values, err := json.Marshal(s.Values)
+	return map[string]any{"form": info.Title, "summary": summary(d, s), "values": string(values)}, err
 }
 
 // summary lists label and value in the order of the form.
