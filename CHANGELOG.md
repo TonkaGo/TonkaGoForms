@@ -1,4 +1,6 @@
-## Unreleased
+## v1.0.0-rc.4
+
+Needs Core v1.0.0-rc.9 or later. Core v1.0.0-rc.10 also fills placeholders in the text fields of e-mail templates.
 
 - **Open the builder once after the update and select Install**, the form class has two new fields.
 - A form can save submissions in an object class of your project. Each form field names its object field, only suitable types are offered. A required object field makes the form field required too.
