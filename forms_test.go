@@ -106,6 +106,25 @@ func (h *fakeHost) ImportObject(_ context.Context, _ bundle.Access, row bundle.O
 		row.ID = int64(len(h.objects) + 10)
 		h.objects[row.ID] = &bundle.ObjectState{ID: row.ID, Key: row.Key, Path: row.ParentPath + "/" + row.Key, ClassKey: row.ClassKey}
 	}
+	// Like the core, keep the values and the languages that are not given.
+	data := maps.Clone(h.objects[row.ID].Data)
+	if data == nil {
+		data = map[string]any{}
+	}
+	for name, value := range row.Data {
+		languages, localized := value.(map[string]any)
+		if stored, ok := data[name].(map[string]any); ok && localized {
+			languages = maps.Clone(languages)
+			for language, old := range stored {
+				if _, given := languages[language]; !given {
+					languages[language] = old
+				}
+			}
+			value = languages
+		}
+		data[name] = value
+	}
+	row.Data = data
 	if reflect.DeepEqual(h.objects[row.ID].Data, row.Data) && h.objects[row.ID].Published {
 		return bundle.ObjectImportResult{ID: row.ID, Action: "unchanged"}, nil
 	}
@@ -388,7 +407,7 @@ func TestAPI(t *testing.T) {
 		t.Fatalf("publish = %d %v", code, body)
 	}
 	// A draft that is saved already still goes public.
-	saved := readContent(host.objects[10].Data).fingerprint()
+	saved := readContent(host.objects[10].Data, "de").fingerprint()
 	if code, _ := save(oneField, `,"id":10,"target":"contact","message":"Done","publish":true,"base":"`+saved+`"`); code != 200 || len(host.published) != 1 {
 		t.Fatalf("publish a saved draft = %d %v", code, host.published)
 	}
@@ -422,8 +441,8 @@ func TestAPI(t *testing.T) {
 
 func TestBrick(t *testing.T) {
 	f, host := testForms(t)
-	host.objects[5] = &bundle.ObjectState{ID: 5, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: oneField, Target: "contact"}.data()}
-	host.objects[6] = &bundle.ObjectState{ID: 6, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: "{", Target: "contact"}.data()}
+	host.objects[5] = &bundle.ObjectState{ID: 5, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: oneField, Target: "contact"}.data("de", nil)}
+	host.objects[6] = &bundle.ObjectState{ID: 6, ClassKey: ClassKey, Published: true, Data: content{Title: "T", Fields: "{", Target: "contact"}.data("de", nil)}
 	brick := f.Brick("form")
 	for _, tc := range []struct {
 		value any

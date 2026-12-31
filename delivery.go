@@ -22,15 +22,6 @@ const (
 	// EntryFolder holds one folder of submissions for each form.
 	EntryFolder = "/form-entries"
 
-	// mailField stores the e-mail documents as a relation, so the core
-	// checks on every save (also in the object editor and in imports)
-	// that the user may view each of them. It holds the default e-mail
-	// document and every per-language one; the form honours a chosen
-	// e-mail only when it is in this checked set.
-	mailField = "mail_document"
-	// confirmField does the same for the e-mails to the visitor.
-	confirmField = "confirm_document"
-
 	maxRecipients = 10
 )
 
@@ -70,17 +61,21 @@ func (d delivery) delivers() bool { return d.Entries || d.Mail > 0 }
 func readDelivery(data map[string]any) delivery {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	flag := func(name string) bool { value, _ := data[name].(bool); return value }
-	out := delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), EntryFolder: text("entry_folder"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha"), ReplyField: text("reply_field"), ConfirmField: text("confirm_field")}
-	out.Mail, out.Confirm = firstDocument(data[mailField]), firstDocument(data[confirmField])
-	return out
+	return delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), EntryFolder: text("entry_folder"), MailTo: text("mail_to"), Captcha: flag("captcha"), ReplyField: text("reply_field"), ConfirmField: text("confirm_field")}
 }
 
-// firstDocument is the default e-mail document of a checked relation.
+// firstDocument is the first e-mail document of a relation.
 func firstDocument(relation any) int64 {
 	if list, _ := relation.([]any); len(list) > 0 {
-		if reference, _ := list[0].(map[string]any); reference["type"] == "document" {
-			return number(reference["id"])
-		}
+		return documentID(list[0])
+	}
+	return 0
+}
+
+// documentID reads an entry of a relation, 0 is not a document.
+func documentID(entry any) int64 {
+	if reference, _ := entry.(map[string]any); reference["type"] == "document" {
+		return number(reference["id"])
 	}
 	return 0
 }
@@ -99,51 +94,18 @@ func number(value any) int64 {
 	return 0
 }
 
-// mailReferences reads the checked set of e-mail document ids from the
-// relation. The form honours a chosen e-mail only when it is in
-// this set, so an e-mail document the user may not view cannot be
-// smuggled in through the object editor or an import.
-func mailReferences(relation any) map[int64]bool {
-	allowed := map[int64]bool{}
-	if list, _ := relation.([]any); len(list) > 0 {
-		for _, entry := range list {
-			if reference, _ := entry.(map[string]any); reference["type"] == "document" {
-				if id := number(reference["id"]); id > 0 {
-					allowed[id] = true
-				}
-			}
-		}
+// mailDocument is the relation to this e-mail document, empty without one.
+func mailDocument(id int64) []any {
+	if id <= 0 {
+		return []any{}
 	}
-	return allowed
+	return []any{map[string]any{"type": "document", "id": id}}
 }
 
-// needsMail reports that a form still carries only the plain number that
-// versions up to v1.0.0-rc.2 stored. Nobody checked the view right on
-// that document when the form was saved outside the builder, so it is
-// ignored until the builder saves the form again as a checked relation.
-func needsMail(data map[string]any) bool {
-	return data[mailField] == nil && number(data["mail"]) > 0
-}
-
-// mailDocuments returns the relation entries for these e-mail documents
-// without duplicates. The default document comes first.
-func mailDocuments(ids []int64) []any {
-	refs := []any{}
-	seen := map[int64]bool{}
-	for _, id := range ids {
-		if id > 0 && !seen[id] {
-			seen[id] = true
-			refs = append(refs, map[string]any{"type": "document", "id": id})
-		}
-	}
-	return refs
-}
-
-// data writes the delivery fields other than the e-mail documents, which
-// content.data stores as the checked mail_document relation. Zero and
-// empty texts overwrite; a missing value would keep the old one.
+// data writes the settings that are the same in every language. Empty texts
+// overwrite; a missing value would keep the old one.
 func (d delivery) data() map[string]any {
-	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "entry_folder": d.EntryFolder, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha, "reply_field": d.ReplyField, "confirm_field": d.ConfirmField}
+	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "entry_folder": d.EntryFolder, "mail_to": d.MailTo, "captcha": d.Captcha, "reply_field": d.ReplyField, "confirm_field": d.ConfirmField}
 }
 
 // recipients reads plain addresses, separated by commas.

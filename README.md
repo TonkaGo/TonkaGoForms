@@ -53,6 +53,13 @@ After an update that adds settings, someone with the right to manage classes
 saves any form once. This adds the new fields to the object class, your forms
 stay as they are.
 
+**From 2026.12.1 or older:** Open and save each form once. This moves its texts
+for all languages into translatable fields; until then it works as before. When
+all forms are saved, you can remove `submit_label`, `message`, `redirect`,
+`translations`, `mail_document` and `confirm_document` from the class
+`FormDefinition`. An older version of the bundle cannot read moved forms: make a
+backup before the update.
+
 **From v1.0.0-rc.1:** Update Core and Studio first. Run `translations install`,
 then save a form as described above. If you made one form per language, add the
 translations to one of them, choose it on the pages of all languages and delete

@@ -137,6 +137,7 @@ and rules of a field apply to every language.
 - An empty text shows the default language of the website. The input shows it in grey.
 - Languages with a fallback in the settings use its texts first.
 - The text of an [option](#offer-choices) is translated, its key is the same in every language.
+- The object stores the button text, the message, the page and the e-mail documents in translatable fields. The texts of the form fields are part of the field list. Edit both in the builder.
 - Drafts, versions and **Publish** include all languages.
 
 Texts without a translation in the form appear under **Translations**, domain
