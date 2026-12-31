@@ -1,4 +1,4 @@
-# TonkaGo Forms
+# TonkaGoForms
 
 Build forms in Studio and choose what happens with each submission: save it in
 the CMS, send an e-mail or hand it to project code.
