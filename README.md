@@ -17,11 +17,18 @@ the CMS, send an e-mail or hand it to project code.
 
 Use Core 2026.12.0 or later and Studio 2026.12.0 or later.
 
-```sh
-go get github.com/TonkaGo/TonkaGoForms@v1.202612.0
+In a project that started from the [Skeleton](https://github.com/TonkaGo/skeleton):
+
+```bash
+tonkago require forms
+bash scripts/update.sh
 ```
 
-Create the bundle and register it with the [form brick](docs/brick.md):
+The [project tool](https://github.com/TonkaGo/TonkaGoCore/blob/main/docs/project-tool.md) adds the matching version, registers the bundle and prepares
+its database.
+
+To place forms with the [form brick](docs/brick.md), register the bundle yourself in
+`cmd/tonkago/main.go` instead:
 
 ```go
 builder, err := forms.New()
@@ -38,7 +45,7 @@ Rebuild, run `translations install` and give **Manage forms** to the right
 roles. The first form that you save creates the object class for forms. This
 needs the right to manage classes. The bundle has no database tables of its own.
 
-[Build a form](docs/usage.md) · [Set up a project](docs/project.md) · [Form brick](docs/brick.md) · [Core forms](https://tonkago.github.io/TonkaGoDocs/Core/forms/)
+[Build a form](docs/usage.md) · [Set up a project](docs/project.md) · [Form brick](docs/brick.md) · [Core forms](https://docs.tonkago.com/Core/forms/)
 
 ## Upgrade
 

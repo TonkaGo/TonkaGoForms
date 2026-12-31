@@ -31,7 +31,7 @@ builder, err := forms.New(
 ```
 
 `crm.Add` stands for your own function. `Configure` gets the finished
-[form definition](https://tonkago.github.io/TonkaGoDocs/Core/forms/) and can use
+[form definition](https://docs.tonkago.com/Core/forms/) and can use
 everything the Core offers: `Mail`, `SaveObject`, `Before`, `After`, `Captcha`,
 `Redirect`. It runs on each request, so do not open connections there.
 
@@ -62,7 +62,7 @@ returns. The message can be a translation key. Optional empty fields are not che
 
 ## Own field types
 
-Register a Core [`form.FieldType`](https://tonkago.github.io/TonkaGoDocs/Core/forms/#own-field-types)
+Register a Core [`form.FieldType`](https://docs.tonkago.com/Core/forms/#own-field-types)
 to offer it in the builder. The same type works in Go forms and templates.
 
 ```go
@@ -139,14 +139,14 @@ The definition is a list of fields or, with a limit for the columns, an object:
 ```
 
 `width` counts columns of 12. In Go, use
-[`form.Width`](https://tonkago.github.io/TonkaGoDocs/Core/forms/#fields-side-by-side).
+[`form.Width`](https://docs.tonkago.com/Core/forms/#fields-side-by-side).
 
 ## Saved submissions
 
 Submissions are unpublished objects of the class `form_entry` in
 `/form-entries/<form key>`. `summary` holds labels and values as text, `values`
 the same as JSON by field key. Read them with
-[`bundle.ObjectQuery`](https://tonkago.github.io/TonkaGoDocs/Core/bundles/) or
+[`bundle.ObjectQuery`](https://docs.tonkago.com/Core/bundles/) or
 export them from the object list. Plan how long you keep them, the bundle
 deletes nothing.
 
