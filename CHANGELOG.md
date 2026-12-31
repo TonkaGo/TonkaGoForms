@@ -1,3 +1,9 @@
+## Unreleased
+
+- **Send the visitor a confirmation** sends an e-mail document of its own to the address from an e-mail field. It is off by default: visitors receive nothing unless you switch it on. With several e-mail fields you choose the one to use.
+- **Replies go to** chooses the e-mail field for answers when a form has several. Before, it was always the first one.
+- The class of the forms gets three new fields. Someone with the right to manage classes has to save a form once after the update.
+
 ## 2026.12.0
 
 First stable version, together with Core and Studio 2026.12.0, which it needs.

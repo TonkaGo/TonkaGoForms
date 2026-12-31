@@ -280,7 +280,7 @@ func (d document) content() content {
 	}
 	translations := map[string]formTexts{}
 	for language, texts := range d.Translations {
-		texts = formTexts{SubmitLabel: strings.TrimSpace(texts.SubmitLabel), Message: strings.TrimSpace(texts.Message), Redirect: strings.TrimSpace(texts.Redirect), Mail: texts.Mail}
+		texts = formTexts{SubmitLabel: strings.TrimSpace(texts.SubmitLabel), Message: strings.TrimSpace(texts.Message), Redirect: strings.TrimSpace(texts.Redirect), Mail: texts.Mail, Confirm: texts.Confirm}
 		if texts != (formTexts{}) {
 			translations[language] = texts
 		}
@@ -406,6 +406,9 @@ func formClass() bundle.SchemaClass {
 			{"name":"entry_folder","type":"input","title":"Folder of the submissions"},
 			{"name":"mail_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"E-mail documents"},
 			{"name":"mail_to","type":"input","title":"Recipients"},
+			{"name":"reply_field","type":"input","title":"Field for replies"},
+			{"name":"confirm_field","type":"input","title":"Confirmation to this field"},
+			{"name":"confirm_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"Confirmation e-mails"},
 			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
 			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"},
 			{"name":"translations","type":"textarea","title":"Translations (JSON)"},

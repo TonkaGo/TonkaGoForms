@@ -26,7 +26,11 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 		return nil, err
 	}
 	var err error
-	if next.mailAllow, err = f.checkMails(r.Context(), access, next); err != nil {
+	mails, confirms := next.mails()
+	if next.mailAllow, err = f.checkMails(r.Context(), access, mails); err != nil {
+		return nil, err
+	}
+	if next.confirmAllow, err = f.checkMails(r.Context(), access, confirms); err != nil {
 		return nil, err
 	}
 	if err := f.checkDelivery(r.Context(), input, next); err != nil {
@@ -105,13 +109,9 @@ func (f *Forms) checkRedirects(ctx context.Context, access bundle.Access, form c
 }
 
 // checkMails checks the e-mail documents of all languages and returns those the
-// form may use. The stored object keeps them as the checked mail_document
-// relation, where the core verifies them again.
-func (f *Forms) checkMails(ctx context.Context, access bundle.Access, form content) (map[int64]bool, error) {
-	mails := []int64{form.Mail}
-	for _, language := range form.languages() {
-		mails = append(mails, form.Translations[language].Mail)
-	}
+// form may use. The stored object keeps them as a checked relation, where the
+// core verifies them again.
+func (f *Forms) checkMails(ctx context.Context, access bundle.Access, mails []int64) (map[int64]bool, error) {
 	allowed := map[int64]bool{}
 	for _, id := range mails {
 		if id == 0 {

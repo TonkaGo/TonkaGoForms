@@ -38,7 +38,7 @@ let csrf = "", project = {checks: [], targets: [], forms: [], languages: [], cla
 // Texts exist per language, "" is the default language of the website. The same
 // inputs show the chosen one, everything else applies to all languages.
 const fieldTexts = ["label", "help", "placeholder", "pattern_message"];
-const formTexts = ["submit_label", "message", "redirect", "mail"];
+const formTexts = ["submit_label", "message", "redirect", "mail", "confirm"];
 let lang = "", after = {"": {}};
 function keep(elements, names, texts) {
   texts[lang] ||= {};
@@ -151,7 +151,33 @@ function translations(texts) {
 // afterwards is what differs per language after sending, as the server reads it.
 function afterwards() {
   keep(settings, formTexts, after);
-  return translations(Object.fromEntries(Object.entries(after).map(([language, texts]) => [language, {...texts, mail: Number(texts.mail) || 0}])));
+  return translations(Object.fromEntries(Object.entries(after).map(([language, texts]) => [language, {...texts, mail: Number(texts.mail) || 0, confirm: settings.confirmation.checked && Number(texts.confirm) || 0}])));
+}
+
+// offerEmailFields fills the lists of e-mail fields. A choice belongs to its
+// field and stays when somebody changes the key.
+function offerEmailFields(list) {
+  const found = list.filter(row => row.elements.kind.value === "email"), nameOf = row => row.elements.key.value.trim();
+  for (const select of [settings.reply_field, settings.confirm_field]) {
+    const reply = select === settings.reply_field;
+    const wanted = select.dataset.chosen || "";
+    let row = found.includes(select.row) ? select.row : found.find(row => wanted && nameOf(row) === wanted);
+    if (!row && !reply) row = found[0];
+    const offered = found.map(row => [nameOf(row), row.elements.label.value.trim() || row.texts[""].label || nameOf(row)]);
+    const signature = JSON.stringify(offered);
+    if (select.dataset.offered !== signature) {
+      select.replaceChildren(...(reply ? [new Option(t("First e-mail field"), "")] : []), ...offered.map(([name, label]) => new Option(label === name ? name : label + " (" + name + ")", name)));
+      select.dataset.offered = signature;
+    }
+    select.row = row;
+    select.value = select.dataset.chosen = row ? nameOf(row) : "";
+  }
+  get("reply-row").hidden = found.length < 2;
+  get("confirm-hint").hidden = found.length > 0;
+}
+function chooseEmailField(select) {
+  select.dataset.chosen = select.value;
+  select.row = rows().find(row => select.value && row.elements.key.value.trim() === select.value);
 }
 
 // fits tells which settings a field type has.
@@ -294,6 +320,7 @@ function definition() {
 
 function show() {
   const list = rows();
+  offerEmailFields(list);
   offerObjectFields(list);
   get("language-row").hidden = !multilingual();
   list.forEach((row, i) => {
@@ -347,6 +374,7 @@ function buttons() {
   get("name").textContent = settings.title.value.trim() || t("New form");
   get("unsaved").hidden = !dirty;
   get("mail-settings").hidden = !settings.mail.value && !Object.entries(after).some(([language, texts]) => language !== lang && texts.mail);
+  get("confirm-settings").hidden = !settings.confirmation.checked;
   get("captcha-open").hidden = !settings.captcha.checked || !project.captcha?.editable;
   get("captcha-missing").hidden = !settings.captcha.checked || !project.captcha || !!project.captcha.provider;
   const provider = settings.captcha.checked && project.captcha?.provider;
@@ -508,11 +536,13 @@ function fill(form) {
   const saved = Array.isArray(form.fields) ? {fields: form.fields} : form.fields || {};
   for (const name of ["title", "key", "mail_to", "entry_folder"]) settings[name].value = form[name] || "";
   for (const name of ["entries", "captcha"]) settings[name].checked = !!form[name];
+  settings.confirmation.checked = !!form.confirm_field;
+  for (const name of ["reply_field", "confirm_field"]) { settings[name].row = null; settings[name].dataset.chosen = form[name] || ""; }
   settings.stack.value = saved.stack || "medium";
   settings.multilingual.checked = !form.single_language;
   offerClasses(form.entry_class || "");
-  after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: String(form.mail || "")}};
-  for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail: String(texts.mail || "")};
+  after = {"": {submit_label: form.submit_label || "", message: form.message || "", redirect: form.redirect || "", mail: String(form.mail || ""), confirm: String(form.confirm || "")}};
+  for (const [language, texts] of Object.entries(form.translations || {})) after[language] = {...texts, mail: String(texts.mail || ""), confirm: String(texts.confirm || "")};
   // A new form starts with the texts that all languages fall back to.
   if (!current.id || !multilingual()) lang = "";
   const target = settings.target;
@@ -609,10 +639,11 @@ async function store(publish) {
   busy = true;
   buttons();
   try {
-    const others = afterwards(), {submit_label, message, redirect, mail} = after[""];
+    const others = afterwards(), {submit_label, message, redirect, mail, confirm} = after[""], confirmed = settings.confirmation.checked;
     const form = {
       key: settings.key.value.trim(), title: settings.title.value, submit_label, fields: definition(), translations: others,
       target: settings.target.value, entries: settings.entries.checked, entry_class: settings.entry_class.value, entry_folder: settings.entry_folder.value.trim(), single_language: !settings.multilingual.checked, mail: Number(mail) || 0, mail_to: settings.mail_to.value,
+      reply_field: settings.reply_field.value, confirm_field: confirmed ? settings.confirm_field.value : "", confirm: confirmed && Number(confirm) || 0,
       message, redirect, captcha: settings.captcha.checked,
     };
     const answer = await call("save", {...form, id: current.id, base: current.base, publish});
@@ -640,6 +671,7 @@ get("settings").oninput = e => {
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
   }
   touched();
+  if (e.target.name === "reply_field" || e.target.name === "confirm_field") chooseEmailField(e.target);
   if (e.target.name === "entries" || e.target.name === "entry_class") matchObjectFields();
   if (e.target.name === "multilingual") speak("");
   else if (["stack", "entries", "entry_class"].includes(e.target.name)) show(); else if (e.target.name === "submit_label") refresh(); else buttons();

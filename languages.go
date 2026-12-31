@@ -39,6 +39,7 @@ type formTexts struct {
 	Message     string `json:"message,omitempty"`
 	Redirect    string `json:"redirect,omitempty"`
 	Mail        int64  `json:"mail,omitempty"`
+	Confirm     int64  `json:"confirm,omitempty"`
 }
 
 func validLanguages[T any](translations map[string]T) bool {
@@ -81,6 +82,7 @@ func (c content) in(languages []string) content {
 		c.Message = cmp.Or(texts.Message, c.Message)
 		c.Redirect = cmp.Or(texts.Redirect, c.Redirect)
 		c.Mail = cmp.Or(texts.Mail, c.Mail)
+		c.Confirm = cmp.Or(texts.Confirm, c.Confirm)
 	}
 	return c
 }
@@ -96,6 +98,17 @@ func (c content) languages() []string {
 		return nil
 	}
 	return slices.Sorted(maps.Keys(c.Translations))
+}
+
+// mails lists the e-mail documents for the recipients and for the visitor, the
+// ones of the default language first.
+func (c content) mails() (mails, confirms []int64) {
+	mails, confirms = []int64{c.Mail}, []int64{c.Confirm}
+	for _, language := range c.languages() {
+		texts := c.Translations[language]
+		mails, confirms = append(mails, texts.Mail), append(confirms, texts.Confirm)
+	}
+	return mails, confirms
 }
 
 // languages is the order in which a page looks for texts: its language and
