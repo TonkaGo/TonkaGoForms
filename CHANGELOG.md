@@ -1,4 +1,4 @@
-## Unreleased
+## 2026.12.1
 
 - **Send the visitor a confirmation** sends an e-mail document of its own to the address from an e-mail field. It is off by default: visitors receive nothing unless you switch it on. With several e-mail fields you choose the one to use.
 - **Replies go to** chooses the e-mail field for answers when a form has several. Before, it was always the first one.
