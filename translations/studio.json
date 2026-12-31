@@ -1,5 +1,6 @@
 {
   "de": {
+    "Clear search": "Suche löschen",
     "Form builder": "Formulargenerator",
     "Manage forms": "Formulare verwalten",
     "Add field": "Feld hinzufügen",
@@ -213,6 +214,7 @@
     "Choose an e-mail document for the confirmation.": "Wähle ein E-Mail-Dokument für die Bestätigung."
   },
   "fr": {
+    "Clear search": "Effacer la recherche",
     "Form builder": "Créateur de formulaires",
     "Manage forms": "Gérer les formulaires",
     "Add field": "Ajouter un champ",
@@ -426,6 +428,7 @@
     "Choose an e-mail document for the confirmation.": "Choisissez un document e-mail pour la confirmation."
   },
   "it": {
+    "Clear search": "Cancella ricerca",
     "Form builder": "Generatore di moduli",
     "Manage forms": "Gestisci moduli",
     "Add field": "Aggiungi campo",
@@ -639,6 +642,7 @@
     "Choose an e-mail document for the confirmation.": "Scegli un documento e-mail per la conferma."
   },
   "es": {
+    "Clear search": "Borrar búsqueda",
     "Form builder": "Creador de formularios",
     "Manage forms": "Gestionar formularios",
     "Add field": "Añadir campo",

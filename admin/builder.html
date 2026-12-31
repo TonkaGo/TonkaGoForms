@@ -15,7 +15,7 @@
   <h1 class="sr-only">{{t "Form builder"}}</h1>
   <main class="settings-workspace-main">
     <aside class="settings-workspace-list">
-      <input type="search" id="search" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}">
+      <input type="search" id="search" data-studio-search="{{t "Clear search"}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}">
       <button type="button" class="settings-workspace-create" id="new"><span class="material-symbol" aria-hidden="true">add</span> {{t "New form"}}</button>
       <nav id="forms" aria-label="{{t "Forms"}}"></nav>
     </aside>
@@ -156,7 +156,7 @@
   <footer class="studio-action-footer">
     <div class="studio-action-info">
       <button type="button" class="document-footer-reload" id="reload" aria-label="{{t "Reload"}}" title="{{t "Reload"}}"><span class="material-symbol" aria-hidden="true">refresh</span></button>
-      <strong id="name"></strong>
+      <strong id="name" class="studio-action-path"></strong>
       <span id="language-row" hidden><select id="language" data-studio-language="{{t "Language"}}" aria-label="{{t "Language"}}" data-search="{{t "Search by name or code (e.g. German, de_CH)?"}}" data-empty="{{t "No languages found."}}"></select></span>
       <span class="studio-pill" id="state" hidden></span>
       <span class="studio-pill is-primary" id="unsaved" hidden>{{t "Unsaved"}}</span>
@@ -175,7 +175,7 @@
     <p class="plugin-notice is-info" id="captcha-fixed" hidden>{{t "The server configuration sets the CAPTCHA. It cannot be changed here."}}</p>
     <p class="plugin-notice is-error" id="captcha-problem" role="alert" hidden></p>
     <div class="studio-field"><label for="c-provider">{{t "Provider"}}</label>
-      <select id="c-provider" name="provider">
+      <select data-studio-select id="c-provider" name="provider">
         <option value="turnstile">Cloudflare Turnstile</option>
         <option value="recaptcha-v3">Google reCAPTCHA v3 ({{t "invisible"}})</option>
         <option value="recaptcha-v2">Google reCAPTCHA v2 ({{t "checkbox"}})</option>
@@ -229,8 +229,8 @@
         <label><span>{{t "Label"}}<span class="hint" data-code></span></span><input name="label" required maxlength="80"></label>
         <label>{{t "Key"}}<input name="key" required maxlength="64"></label>
       </div>
-      <label>{{t "Type"}}<select name="kind"></select></label>
-      <label data-for="object">{{t "Save in object field"}}<select name="object_field"></select></label>
+      <label>{{t "Type"}}<select data-studio-select name="kind"></select></label>
+      <label data-for="object">{{t "Save in object field"}}<select data-studio-select name="object_field"></select></label>
       <div class="widths" role="group" aria-label="{{t "Width"}}">
         <span>{{t "Width"}}</span>
         <div class="document-panel-modes">
@@ -265,7 +265,7 @@
         </div>
         <div class="group" data-for="pattern">
           <div class="pair">
-            <label>{{t "Format"}}<select name="preset"></select></label>
+            <label>{{t "Format"}}<select data-studio-select name="preset"></select></label>
             <label>{{t "Regular expression"}}<input name="pattern" maxlength="300" spellcheck="false"></label>
           </div>
           <div class="group" data-pattern>

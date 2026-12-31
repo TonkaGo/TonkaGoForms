@@ -1,3 +1,7 @@
+## Unreleased
+
+- Selects and the search of the form builder use the components of the Studio. The path of the form is hidden when there is little room.
+
 ## 2026.12.2
 
 - The button text, the message and the page after sending and both e-mail documents are now translatable fields of the form object. Before, the other languages were stored as JSON in one field. The core now checks the e-mail document of each language directly. All other settings stay the same for every language, the builder looks as before.
