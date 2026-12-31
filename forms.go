@@ -4,7 +4,6 @@ package forms
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -164,9 +163,8 @@ type content struct {
 	// translations. They stay stored.
 	SingleLanguage bool `json:"single_language,omitempty"`
 	// mailAllow is the set of e-mail document ids the core checked the
-	// view right for (the mail_document relation). It is derived from the
-	// stored object, never persisted on its own; build honours a chosen
-	// e-mail only when it is in this set.
+	// view right for. It is derived from the relations of the stored object;
+	// build honours a chosen e-mail only when it is in this set.
 	mailAllow map[int64]bool
 	// confirmAllow is the same for the e-mails to the visitor.
 	confirmAllow map[int64]bool
@@ -174,33 +172,6 @@ type content struct {
 	// must not be used. A submission then fails instead of looking sent.
 	mailLost bool
 	delivery
-}
-
-func readContent(data map[string]any) content {
-	text := func(name string) string { value, _ := data[name].(string); return value }
-	out := content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
-	out.SingleLanguage, _ = data["single_language"].(bool)
-	out.mailAllow, out.mailLost = mailReferences(data[mailField]), needsMail(data)
-	out.confirmAllow = mailReferences(data[confirmField])
-	if saved := text("translations"); saved != "" && json.Unmarshal([]byte(saved), &out.Translations) != nil {
-		out.Translations = nil // changed by hand, the form still works
-	}
-	return out
-}
-
-func (c content) data() map[string]any {
-	data := c.delivery.data()
-	data["title"], data["submit_label"], data["fields"] = c.Title, c.SubmitLabel, c.Fields
-	// The e-mail documents (default and per-language) are stored as one
-	// checked relation, so the core verifies the view right on every save.
-	mails, confirms := c.mails()
-	data[mailField], data[confirmField] = mailDocuments(mails), mailDocuments(confirms)
-	data["translations"], data["single_language"] = "", c.SingleLanguage
-	if len(c.Translations) > 0 {
-		saved, _ := json.Marshal(c.Translations) // only texts and numbers
-		data["translations"] = string(saved)
-	}
-	return data
 }
 
 // Load returns the published form with its target, in the language of the page
@@ -225,13 +196,15 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 	if object == nil || object.ClassKey != ClassKey || !object.Published {
 		return nil, ErrUnavailable
 	}
-	saved := readContent(object.Data)
+	saved := readContent(object.Data, "")
 	if saved.mailLost {
 		slog.WarnContext(ctx, "form sends no e-mail: choose the e-mail document again in the form builder and publish", "form", id)
 	}
 	var languages []string
 	if saved.translated() {
-		languages = f.languages(ctx, pageLanguage(ctx))
+		known := f.knownLanguages(ctx)
+		saved = readContent(object.Data, defaultLanguage(known))
+		languages = withFallbacks(known, pageLanguage(ctx))
 	}
 	return f.build(ctx, saved, Info{ID: object.ID, Key: object.Key, Title: saved.Title}, languages)
 }
@@ -240,9 +213,9 @@ func (f *Forms) Load(ctx context.Context, id int64) (*form.Definition, error) {
 func (f *Forms) build(ctx context.Context, saved content, info Info, languages []string) (d *form.Definition, err error) {
 	saved = saved.in(languages)
 	// Honour a chosen e-mail document only when the core checked the view
-	// right for it (it is in the mail_document relation). This closes the
-	// object-editor and import paths, where a plain number in the
-	// translations JSON could otherwise name a document the user may not see.
+	// right for it. A form of an older version has the e-mails of other
+	// languages as plain numbers in JSON, which the object editor and an
+	// import could change to a document that the user may not see.
 	if saved.Mail > 0 && !saved.mailAllow[saved.Mail] {
 		slog.WarnContext(ctx, "form e-mail document is not a checked reference, skipped", "form", info.ID, "mail", saved.Mail)
 		saved.Mail, saved.mailLost = 0, true

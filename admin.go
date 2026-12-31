@@ -112,7 +112,7 @@ func (f *Forms) start(r *http.Request, access bundle.Access) (any, error) {
 			return nil, err
 		}
 		for _, object := range list.Items {
-			saved = append(saved, entry{ID: object.ID, Title: cmp.Or(readContent(object.Data).Title, object.Key), Published: object.Published})
+			saved = append(saved, entry{ID: object.ID, Title: cmp.Or(readContent(object.Data, "").Title, object.Key), Published: object.Published})
 		}
 		if len(list.Items) == 0 || int64(len(saved)) >= list.Total {
 			break
@@ -319,7 +319,11 @@ func (f *Forms) open(r *http.Request, access bundle.Access) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	saved := readContent(state.Data)
+	language, err := f.defaultLanguage(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	saved := readContent(state.Data, language)
 	fields := json.RawMessage(saved.Fields)
 	if !json.Valid(fields) {
 		fields = json.RawMessage("[]")
@@ -391,28 +395,34 @@ func (f *Forms) install(r *http.Request, access bundle.Access, form content) err
 	return err
 }
 
-// formClass stores the forms themselves.
+// formClass stores the forms themselves. Only what differs between languages
+// is translatable. An existing class gets new fields but not the layout.
 func formClass() bundle.SchemaClass {
 	return bundle.SchemaClass{
 		Key: ClassKey, Name: "FormDefinition", GroupName: "Forms", Icon: "dynamic_form",
 		Definition: json.RawMessage(`{"fields":[
 			{"name":"title","type":"input","required":true,"title":"Title"},
-			{"name":"target","type":"input","title":"Destination","tooltip":"Edit this form in the form builder."},
-			{"name":"submit_label","type":"input","title":"Button text"},
-			{"name":"message","type":"input","title":"Message after sending"},
-			{"name":"redirect","type":"input","title":"Page after sending"},
+			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)","tooltip":"Edit this form in the form builder."},
+			{"name":"language","type":"input","title":"Language of the texts in the fields"},
+			{"name":"single_language","type":"checkbox","title":"One language only"},
+			{"name":"button_text","type":"input","localized":true,"title":"Button text"},
+			{"name":"success_message","type":"input","localized":true,"title":"Message after sending"},
+			{"name":"success_page","type":"input","localized":true,"title":"Page after sending"},
+			{"name":"notification_email","type":"relations","localized":true,"max_items":1,"allowed":["document"],"allowed_document_types":["email"],"title":"E-mail document"},
+			{"name":"mail_to","type":"input","title":"Recipients"},
+			{"name":"reply_field","type":"input","title":"Field for replies"},
+			{"name":"confirmation_email","type":"relations","localized":true,"max_items":1,"allowed":["document"],"allowed_document_types":["email"],"title":"Confirmation e-mail"},
+			{"name":"confirm_field","type":"input","title":"Confirmation to this field"},
 			{"name":"entries","type":"checkbox","title":"Save submissions"},
 			{"name":"entry_class","type":"input","title":"Object class of the submissions"},
 			{"name":"entry_folder","type":"input","title":"Folder of the submissions"},
-			{"name":"mail_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"E-mail documents"},
-			{"name":"mail_to","type":"input","title":"Recipients"},
-			{"name":"reply_field","type":"input","title":"Field for replies"},
-			{"name":"confirm_field","type":"input","title":"Confirmation to this field"},
-			{"name":"confirm_document","type":"relations","allowed":["document"],"allowed_document_types":["email"],"title":"Confirmation e-mails"},
-			{"name":"captcha","type":"checkbox","title":"CAPTCHA"},
-			{"name":"fields","type":"textarea","required":true,"title":"Fields (JSON)"},
-			{"name":"translations","type":"textarea","title":"Translations (JSON)"},
-			{"name":"single_language","type":"checkbox","title":"One language only"}
+			{"name":"target","type":"input","title":"Destination"},
+			{"name":"captcha","type":"checkbox","title":"CAPTCHA"}
+		],"layout":[
+			{"type":"panel","title":"Form","children":[{"type":"field","field":"title"},{"type":"field","field":"fields"},{"type":"field","field":"language"},{"type":"field","field":"single_language"}]},
+			{"type":"panel","title":"After sending","children":[{"type":"field","field":"button_text"},{"type":"field","field":"success_message"},{"type":"field","field":"success_page"}]},
+			{"type":"panel","title":"E-mails","children":[{"type":"field","field":"notification_email"},{"type":"field","field":"mail_to"},{"type":"field","field":"reply_field"},{"type":"field","field":"confirmation_email"},{"type":"field","field":"confirm_field"}]},
+			{"type":"panel","title":"Submissions","children":[{"type":"field","field":"entries"},{"type":"field","field":"entry_class"},{"type":"field","field":"entry_folder"},{"type":"field","field":"target"},{"type":"field","field":"captcha"}]}
 		]}`),
 	}
 }

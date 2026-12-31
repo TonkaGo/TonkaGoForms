@@ -22,8 +22,8 @@ func TestLanguages(t *testing.T) {
 		t.Fatalf("save = %d %v", status, answer)
 	}
 	id := int64(answer["id"].(float64))
-	if saved := host.objects[id].Data["translations"].(string); strings.Contains(saved, "fr") {
-		t.Errorf("saved = %s", saved)
+	if saved := host.objects[id].Data[messageField].(map[string]any); len(saved) != 3 || saved["en"] != "Thanks" {
+		t.Errorf("saved = %v", saved)
 	}
 	for language, want := range map[string]struct {
 		texts             []string

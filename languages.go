@@ -3,6 +3,7 @@ package forms
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"regexp"
@@ -100,31 +101,44 @@ func (c content) languages() []string {
 	return slices.Sorted(maps.Keys(c.Translations))
 }
 
-// mails lists the e-mail documents for the recipients and for the visitor, the
-// ones of the default language first.
+// mails lists the e-mail documents for the recipients and for the visitor in
+// all languages, also those that the form does not use at the moment.
 func (c content) mails() (mails, confirms []int64) {
 	mails, confirms = []int64{c.Mail}, []int64{c.Confirm}
-	for _, language := range c.languages() {
+	for _, language := range slices.Sorted(maps.Keys(c.Translations)) {
 		texts := c.Translations[language]
 		mails, confirms = append(mails, texts.Mail), append(confirms, texts.Confirm)
 	}
 	return mails, confirms
 }
 
-// languages is the order in which a page looks for texts: its language and
-// the fallbacks from the settings. The default language is the form itself.
-func (f *Forms) languages(ctx context.Context, language string) []string {
-	if language == "" {
-		return nil
-	}
-	out := []string{language}
+// knownLanguages are the languages of the website, none when they cannot be
+// read. A page then shows its own texts without fallbacks.
+func (f *Forms) knownLanguages(ctx context.Context) []bundle.Language {
 	if f.host == nil {
-		return out
+		return nil
 	}
 	known, err := f.host.Languages(ctx)
 	if err != nil {
 		slog.WarnContext(ctx, "languages not readable", "error", err)
-		return out
+		return nil
+	}
+	return known
+}
+
+// languages is the order in which a page looks for texts.
+func (f *Forms) languages(ctx context.Context, language string) []string {
+	if language == "" {
+		return nil
+	}
+	return withFallbacks(f.knownLanguages(ctx), language)
+}
+
+// withFallbacks is a language with its fallbacks from the settings. The
+// default language is the form itself.
+func withFallbacks(known []bundle.Language, language string) []string {
+	if language == "" {
+		return nil
 	}
 	find := func(code string) bundle.Language {
 		if i := slices.IndexFunc(known, func(l bundle.Language) bool { return l.Code == code }); i >= 0 {
@@ -132,6 +146,7 @@ func (f *Forms) languages(ctx context.Context, language string) []string {
 		}
 		return bundle.Language{}
 	}
+	out := []string{language}
 	page := find(language)
 	if page.IsDefault {
 		return out
@@ -143,6 +158,28 @@ func (f *Forms) languages(ctx context.Context, language string) []string {
 		out = append(out, code)
 	}
 	return out
+}
+
+// defaultLanguage is the default language of the website, "" without one.
+func defaultLanguage(known []bundle.Language) string {
+	for _, language := range known {
+		if language.IsDefault {
+			return language.Code
+		}
+	}
+	return ""
+}
+
+// defaultLanguage fails when the texts of a form cannot get their language.
+func (f *Forms) defaultLanguage(ctx context.Context) (string, error) {
+	known, err := f.host.Languages(ctx)
+	if err != nil {
+		return "", err
+	}
+	if language := defaultLanguage(known); language != "" {
+		return language, nil
+	}
+	return "", errors.New("forms: the website has no default language")
 }
 
 // pageLanguage reads the language of the page from the context of a

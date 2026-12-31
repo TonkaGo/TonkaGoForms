@@ -220,34 +220,22 @@ func TestSavingCreatesTheClasses(t *testing.T) {
 
 // The host keeps the stored value of a field that is missing or nil.
 func TestClearedValuesAreWritten(t *testing.T) {
-	for name, value := range (content{}).data() {
+	for name, value := range (content{}).data("de", nil) {
 		if value == nil {
 			t.Errorf("%s cannot be cleared", name)
 		}
 	}
-	if saved := readContent(content{delivery: delivery{Mail: 40}}.data()); saved.Mail != 40 {
+	if saved := readContent(content{delivery: delivery{Mail: 40}}.data("de", nil), "de"); saved.Mail != 40 {
 		t.Errorf("mail = %d", saved.Mail)
 	}
 }
 
-// The e-mail documents are stored as one checked relation, so the core
-// verifies the view right on every save, and a form sends only to an
-// e-mail document from that checked set.
+// A form of an older version has its e-mail documents in one checked relation
+// and sends only to a document from that set.
 func TestMailDocumentIsACheckedReference(t *testing.T) {
-	// The builder stores the default and the per-language e-mail
-	// documents together in the relation.
-	saved := content{Mail: 40, Translations: map[string]formTexts{"de": {Mail: 41}, "fr": {Mail: 40}}}
-	list, _ := saved.data()[mailField].([]any)
-	if len(list) != 2 {
-		t.Fatalf("mail_document = %v", saved.data()[mailField])
-	}
-	if first, _ := list[0].(map[string]any); first["type"] != "document" || first["id"] != int64(40) {
-		t.Errorf("default is not first: %v", list[0])
-	}
-
 	// A plain number from before the change is ignored, with a warning.
 	old := map[string]any{"mail": float64(55)}
-	if !needsMail(old) || readContent(old).Mail != 0 {
+	if !needsMail(old) || readContent(old, "").Mail != 0 {
 		t.Error("an unchecked plain number is still used")
 	}
 
@@ -262,7 +250,7 @@ func TestMailDocumentIsACheckedReference(t *testing.T) {
 		"mail_document": []any{map[string]any{"type": "document", "id": int64(40)}},
 		"translations":  `{"de":{"mail":99}}`,
 	}
-	d, err := f.build(t.Context(), readContent(data), Info{ID: 7, Key: "t", Title: "T"}, []string{"de"})
+	d, err := f.build(t.Context(), readContent(data, ""), Info{ID: 7, Key: "t", Title: "T"}, []string{"de"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +292,7 @@ func TestConfirmation(t *testing.T) {
 		"unknown field":    `"confirm_field":"gone","confirm":40`,
 		"hidden document":  `"confirm_field":"email","confirm":42`,
 		"page instead":     `"confirm_field":"email","confirm":41`,
-		"hidden language":  `"confirm_field":"email","confirm":40,"translations":{"de":{"confirm":42}}`,
+		"hidden language":  `"confirm_field":"email","confirm":40,"translations":{"en":{"confirm":42}}`,
 		"reply to no mail": `"reply_field":"name"`,
 	} {
 		if code := save(steps); code != http.StatusUnprocessableEntity {
@@ -317,24 +305,23 @@ func TestConfirmation(t *testing.T) {
 	mails := func(data map[string]any) []form.Mail {
 		t.Helper()
 		data["title"], data["fields"] = "T", fields
-		d, err := f.build(t.Context(), readContent(data), Info{ID: 7, Key: "t", Title: "T"}, []string{"de"})
+		d, err := f.build(t.Context(), readContent(data, ""), Info{ID: 7, Key: "t", Title: "T"}, []string{"de"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return d.Mails()
 	}
-	if got := mails(content{delivery: delivery{Mail: 40}}.data()); len(got) != 1 || len(got[0].To) != 0 || got[0].ToField != "" || got[0].ReplyToField != "email" {
+	if got := mails(content{delivery: delivery{Mail: 40}}.data("en", nil)); len(got) != 1 || len(got[0].To) != 0 || got[0].ToField != "" || got[0].ReplyToField != "email" {
 		// Without recipients the core uses the address of the document.
 		t.Errorf("without a confirmation = %+v", got)
 	}
 	chosen := content{delivery: delivery{Mail: 40, ReplyField: "partner", ConfirmField: "partner", Confirm: 40}, Translations: map[string]formTexts{"de": {Confirm: 44}}}
-	got := mails(chosen.data())
+	got := mails(chosen.data("en", nil))
 	if len(got) != 2 || got[0].ReplyToField != "partner" || got[1].ToField != "partner" || got[1].DocumentID != 44 || len(got[1].To) != 0 || !got[1].Optional {
 		t.Errorf("mails = %+v", got)
 	}
 	// An id that the core did not check is not sent.
-	data := chosen.data()
-	data["translations"] = `{"de":{"confirm":99}}`
+	data := map[string]any{"entries": true, "confirm_field": "partner", legacyMailField: mailRelation(40), legacyConfirmField: mailRelation(40), "translations": `{"de":{"confirm":99}}`}
 	if got := mails(data); len(got) != 1 {
 		t.Errorf("a smuggled confirmation was honoured: %+v", got)
 	}

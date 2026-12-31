@@ -15,7 +15,12 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	if err := readJSON(r, &input); err != nil {
 		return nil, err
 	}
+	language, err := f.defaultLanguage(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	next := input.content()
+	delete(next.Translations, language) // the form itself has these texts
 	if err := f.checkContent(next); err != nil {
 		return nil, err
 	}
@@ -25,7 +30,6 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	if err := f.checkRedirects(r.Context(), access, next); err != nil {
 		return nil, err
 	}
-	var err error
 	mails, confirms := next.mails()
 	if next.mailAllow, err = f.checkMails(r.Context(), access, mails); err != nil {
 		return nil, err
@@ -36,7 +40,7 @@ func (f *Forms) save(r *http.Request, access bundle.Access) (any, error) {
 	if err := f.checkDelivery(r.Context(), input, next); err != nil {
 		return nil, err
 	}
-	id, err := f.store(r, access, input, next)
+	id, err := f.store(r, access, input, next, language)
 	if err != nil {
 		return nil, err
 	}
@@ -166,22 +170,26 @@ func (f *Forms) checkDelivery(ctx context.Context, input document, form content)
 }
 
 // store writes the checked form as an object and returns its ID.
-func (f *Forms) store(r *http.Request, access bundle.Access, input document, form content) (int64, error) {
+func (f *Forms) store(r *http.Request, access bundle.Access, input document, form content, language string) (int64, error) {
 	host, ok := f.host.(bundle.ObjectImportHost)
 	if !ok {
 		return 0, errors.New("forms: the core version is too old")
 	}
-	row := bundle.ObjectImport{ClassKey: ClassKey, ID: input.ID, Data: form.data(), Publish: input.Publish}
+	row := bundle.ObjectImport{ClassKey: ClassKey, ID: input.ID, Publish: input.Publish}
+	var stored map[string]any
 	if input.ID > 0 {
-		if err := f.checkUnchanged(r, access, input); err != nil {
+		state, err := f.unchanged(r, access, input, language)
+		if err != nil {
 			return 0, err
 		}
+		stored = state.Data
 	} else {
 		if err := checkNewKey(r.Context(), host, access, input.Key); err != nil {
 			return 0, err
 		}
 		row.ParentPath, row.Key = Folder, input.Key
 	}
+	row.Data = form.data(language, stored)
 	if err := f.install(r, access, form); err != nil {
 		return 0, err
 	}
@@ -203,17 +211,17 @@ func (f *Forms) store(r *http.Request, access bundle.Access, input document, for
 	return result.ID, nil
 }
 
-// checkUnchanged refuses to overwrite a locked form or the work of somebody
-// else.
-func (f *Forms) checkUnchanged(r *http.Request, access bundle.Access, input document) error {
+// unchanged returns the stored form. It refuses to overwrite a locked form or
+// the work of somebody else.
+func (f *Forms) unchanged(r *http.Request, access bundle.Access, input document, language string) (*bundle.ObjectState, error) {
 	state, err := f.state(r, access, input.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if state.Locked || readContent(state.Data).fingerprint() != input.Base {
-		return bundle.ErrConflict
+	if state.Locked || readContent(state.Data, language).fingerprint() != input.Base {
+		return nil, bundle.ErrConflict
 	}
-	return nil
+	return state, nil
 }
 
 // checkNewKey refuses an invalid key and one that another form has.

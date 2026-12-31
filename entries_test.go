@@ -132,13 +132,10 @@ func TestSingleLanguage(t *testing.T) {
 	}
 	id := int64(answer["id"].(float64))
 	data := host.objects[id].Data
-	if !strings.Contains(data["translations"].(string), "Thanks") {
+	if data[messageField].(map[string]any)["en"] != "Thanks" {
 		t.Error("the translations are gone")
 	}
-	if list := data[mailField].([]any); len(list) != 1 {
-		t.Errorf("e-mail documents = %v", list)
-	}
-	saved := readContent(data)
+	saved := readContent(data, "de")
 	if !saved.SingleLanguage || saved.translated() || saved.languages() != nil {
 		t.Errorf("content = %+v", saved)
 	}

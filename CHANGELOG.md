@@ -1,3 +1,9 @@
+## Unreleased
+
+- The button text, the message and the page after sending and both e-mail documents are now translatable fields of the form object. Before, the other languages were stored as JSON in one field. The core now checks the e-mail document of each language directly. All other settings stay the same for every language, the builder looks as before.
+- Existing forms work unchanged and move to the new fields when you save them. The class gets six new fields, so someone with the right to manage classes has to save a form first. See [Upgrade](README.md#upgrade).
+- New installations show the settings of the form object in groups.
+
 ## 2026.12.1
 
 - **Send the visitor a confirmation** sends an e-mail document of its own to the address from an e-mail field. It is off by default: visitors receive nothing unless you switch it on. With several e-mail fields you choose the one to use.
