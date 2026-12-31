@@ -48,6 +48,14 @@ func TestSettingsByLanguage(t *testing.T) {
 // A form of an older version is shown as before. Saving moves it.
 func TestOldFormIsMoved(t *testing.T) {
 	f, host := testForms(t)
+	class, err := host.ClassDetail(t.Context(), bundle.Access{}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range legacyFields { // existing classes keep them
+		class.Fields = append(class.Fields, bundle.ClassField{Name: name})
+	}
+	host.formClass = class
 	host.objects[7] = &bundle.ObjectState{ID: 7, Key: "contact", ClassKey: ClassKey, Published: true, Data: oldForm()}
 	shown := func() string {
 		out := ""
@@ -130,5 +138,24 @@ func TestDamagedSettings(t *testing.T) {
 	data["translations"], data["mail"] = `{"en":{"mail":99}}`, 99.0
 	if saved := readContent(data, "de"); len(saved.Translations) != 0 || saved.Mail != 0 || saved.mailLost {
 		t.Errorf("content = %+v", saved)
+	}
+}
+
+// The class may lose the former fields while a form still has their values.
+func TestOldFormWithoutFormerFields(t *testing.T) {
+	f, host := testForms(t)
+	class, err := host.ClassDetail(t.Context(), bundle.Access{}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host.formClass, host.installed = class, []string{ClassKey, EntryClassKey}
+	host.objects[7] = &bundle.ObjectState{ID: 7, Key: "contact", ClassKey: ClassKey, Published: true, Data: oldForm()}
+	base := readContent(oldForm(), "de").fingerprint()
+	body := `{"id":7,"key":"contact","title":"Contact","submit_label":"Send","message":"Hello","entries":true,"mail":40,"fields":` + oneField + `,"base":"` + base + `"}`
+	if code, answer := request(t, f, "save", body); code != http.StatusOK {
+		t.Fatalf("save = %d %v", code, answer)
+	}
+	if read := readContent(host.objects[7].Data, "de"); read.Message != "Hello" || read.Mail != 40 {
+		t.Errorf("read = %+v", read)
 	}
 }

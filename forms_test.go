@@ -35,6 +35,8 @@ type fakeHost struct {
 	old       bool
 	classes   []bundle.ClassDetail
 	schemas   []bundle.Schema
+	// formClass replaces the class of the forms and refuses other fields.
+	formClass *bundle.ClassDetail
 	// writable limits Can to these paths, nil allows all.
 	writable []string
 }
@@ -106,6 +108,11 @@ func (h *fakeHost) ImportObject(_ context.Context, _ bundle.Access, row bundle.O
 		row.ID = int64(len(h.objects) + 10)
 		h.objects[row.ID] = &bundle.ObjectState{ID: row.ID, Key: row.Key, Path: row.ParentPath + "/" + row.Key, ClassKey: row.ClassKey}
 	}
+	for name := range row.Data {
+		if class := h.formClass; class != nil && findField(class, name) == nil {
+			return bundle.ObjectImportResult{}, errors.New(name + ": unknown_field")
+		}
+	}
 	// Like the core, keep the values and the languages that are not given.
 	data := maps.Clone(h.objects[row.ID].Data)
 	if data == nil {
@@ -174,6 +181,9 @@ func (h *fakeHost) ClassDetail(_ context.Context, _ bundle.Access, id int64) (*b
 			return nil, bundle.ErrForbidden
 		}
 		return &h.classes[id-3], nil
+	}
+	if id == 1 && h.formClass != nil {
+		return h.formClass, nil
 	}
 	detail := &bundle.ClassDetail{ID: id}
 	var definition struct{ Fields []bundle.ClassField }

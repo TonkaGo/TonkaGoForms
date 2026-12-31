@@ -1,6 +1,12 @@
 package forms
 
-import "encoding/json"
+import (
+	"context"
+	"encoding/json"
+	"slices"
+
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+)
 
 // Versions up to 2026.12.1 stored the texts of the default language in plain
 // fields, those of the other languages as JSON in one field and all e-mail
@@ -34,6 +40,33 @@ func clearLegacy(data, stored map[string]any) {
 			data[name] = []any{}
 		}
 	}
+}
+
+// dropRemoved leaves out the former fields that somebody removed from the
+// class. A draft can still have them, but the core refuses unknown fields.
+func (f *Forms) dropRemoved(ctx context.Context, access bundle.Access, data map[string]any) error {
+	host, ok := f.host.(bundle.ObjectQueryHost)
+	if !ok {
+		return nil
+	}
+	classes, err := f.host.Classes(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(classes, func(c bundle.ClassInfo) bool { return c.Key == ClassKey })
+	if i < 0 {
+		return nil
+	}
+	class, err := host.ClassDetail(ctx, access, classes[i].ID)
+	if err != nil || class == nil {
+		return err
+	}
+	for _, name := range legacyFields {
+		if findField(class, name) == nil {
+			delete(data, name)
+		}
+	}
+	return nil
 }
 
 // mailReferences reads the checked set of e-mail document ids from the

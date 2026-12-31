@@ -1,3 +1,7 @@
+## 2026.12.4-beta
+
+- A form of an older version can be saved again when the former fields were removed from its class. Before, the builder answered "The server could not finish the request."
+
 ## 2026.12.3
 
 - Selects and the search of the form builder use the components of the Studio. The path of the form is hidden when there is little room.

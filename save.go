@@ -193,6 +193,9 @@ func (f *Forms) store(r *http.Request, access bundle.Access, input document, for
 	if err := f.install(r, access, form); err != nil {
 		return 0, err
 	}
+	if err := f.dropRemoved(r.Context(), access, row.Data); err != nil {
+		return 0, err
+	}
 	if row.ID == 0 {
 		if err := f.ensureFormFolder(r.Context(), host, access); err != nil {
 			return 0, err
