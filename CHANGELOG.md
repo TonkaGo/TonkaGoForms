@@ -1,4 +1,4 @@
-## Unreleased
+## 2026.12.3
 
 - Selects and the search of the form builder use the components of the Studio. The path of the form is hidden when there is little room.
 
