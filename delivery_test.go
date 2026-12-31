@@ -225,7 +225,7 @@ func TestClearedValuesAreWritten(t *testing.T) {
 			t.Errorf("%s cannot be cleared", name)
 		}
 	}
-	if saved := readContent(content{Mail: 40}.data()); saved.Mail != 40 {
+	if saved := readContent(content{delivery: delivery{Mail: 40}}.data()); saved.Mail != 40 {
 		t.Errorf("mail = %d", saved.Mail)
 	}
 }
@@ -287,6 +287,57 @@ type fakeMail struct {
 func (m *fakeMail) Send(context.Context, site.EmailMessage) (site.EmailReceipt, error) {
 	m.sent++
 	return site.EmailReceipt{}, m.err
+}
+
+// A visitor gets an e-mail only when the form asks for it, and only to the
+// chosen e-mail field.
+func TestConfirmation(t *testing.T) {
+	const fields = `[{"name":"name","kind":"text","label":"N"},{"name":"email","kind":"email","label":"E"},{"name":"partner","kind":"email","label":"P"}]`
+	f, host := testForms(t)
+	save := func(steps string) int {
+		code, _ := request(t, f, "save", `{"title":"T","key":"t","publish":true,"fields":`+fields+`,"mail":40,`+steps+`}`)
+		return code
+	}
+	for name, steps := range map[string]string{
+		"no document":      `"confirm_field":"email"`,
+		"no e-mail field":  `"confirm_field":"name","confirm":40`,
+		"unknown field":    `"confirm_field":"gone","confirm":40`,
+		"hidden document":  `"confirm_field":"email","confirm":42`,
+		"page instead":     `"confirm_field":"email","confirm":41`,
+		"hidden language":  `"confirm_field":"email","confirm":40,"translations":{"de":{"confirm":42}}`,
+		"reply to no mail": `"reply_field":"name"`,
+	} {
+		if code := save(steps); code != http.StatusUnprocessableEntity {
+			t.Errorf("%s = %d", name, code)
+		}
+	}
+	if len(host.objects) != 0 {
+		t.Fatalf("saved %v", host.objects)
+	}
+	mails := func(data map[string]any) []form.Mail {
+		t.Helper()
+		data["title"], data["fields"] = "T", fields
+		d, err := f.build(t.Context(), readContent(data), Info{ID: 7, Key: "t", Title: "T"}, []string{"de"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Mails()
+	}
+	if got := mails(content{delivery: delivery{Mail: 40}}.data()); len(got) != 1 || len(got[0].To) != 0 || got[0].ToField != "" || got[0].ReplyToField != "email" {
+		// Without recipients the core uses the address of the document.
+		t.Errorf("without a confirmation = %+v", got)
+	}
+	chosen := content{delivery: delivery{Mail: 40, ReplyField: "partner", ConfirmField: "partner", Confirm: 40}, Translations: map[string]formTexts{"de": {Confirm: 44}}}
+	got := mails(chosen.data())
+	if len(got) != 2 || got[0].ReplyToField != "partner" || got[1].ToField != "partner" || got[1].DocumentID != 44 || len(got[1].To) != 0 || !got[1].Optional {
+		t.Errorf("mails = %+v", got)
+	}
+	// An id that the core did not check is not sent.
+	data := chosen.data()
+	data["translations"] = `{"de":{"confirm":99}}`
+	if got := mails(data); len(got) != 1 {
+		t.Errorf("a smuggled confirmation was honoured: %+v", got)
+	}
 }
 
 // A visitor reads the success message only when the e-mail was sent. The

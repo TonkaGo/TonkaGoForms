@@ -60,6 +60,7 @@ Check it with **Desktop**, **Tablet** and **Phone** above the preview.
 | Folder of the submissions | Where the objects are created. Choose an object folder or enter a path such as `/requests/contact`. If empty, they go to `/form-entries`, in a folder for this form. |
 | Object class | Saves the submission in a class of your project instead, see below. |
 | Send an e-mail | Sends the chosen e-mail document. Drag it from the tree onto the field or select it. Enter up to 10 recipients or leave the field empty to use the address of the document. |
+| Send the visitor a confirmation | Off by default. Sends another e-mail document to the address that the visitor entered, see below. |
 | Action of the project | Runs a step that your [developer set up](project.md#actions). |
 | Message after sending | Appears above the form. |
 | Or continue on this page | Opens another page of your website. Drag it from the tree onto the field or select it. The address follows when the page moves. Visitors see the message instead while the page is not published. |
@@ -69,7 +70,7 @@ action of the project.
 
 **E-mail:** Create an e-mail document first. Its placeholder `all_fields` shows
 all answers, a field key such as `name` shows one. A reply goes to the first
-e-mail field of the form. If the e-mail cannot be sent, the visitor sees an
+e-mail field of the form. If there are several, choose one under **Replies go to**. If the e-mail cannot be sent, the visitor sees an
 error above the form instead of your message and keeps the input. The failed
 e-mail is in the e-mail log. If you also save submissions, the entry is saved anyway. A visitor
 who tries again then creates a second entry.
@@ -81,6 +82,17 @@ submissions by itself. Delete them when you no longer need them.
 - You need the right to create objects in the chosen folder. A missing folder is created with the first submission.
 - The form keeps the path. If you rename or move the folder, choose it again. Until then new submissions go to a new folder at the old path.
 - Another folder applies to new submissions only. Saved ones stay where they are.
+
+**Confirmation to the visitor:** A visitor receives an e-mail only if you switch this
+on. Choose the e-mail field with the address and an e-mail document for visitors. Do
+not use the document for your office: its CC and BCC would receive every confirmation
+too. If the visitor leaves the field empty, no confirmation is sent. If it cannot be
+sent, the visitor still sees your message, because the submission has arrived. The
+e-mail log shows the error.
+
+> Anyone can enter the address of somebody else. Protect the form with a
+> [CAPTCHA](#set-up-a-captcha), and write a fixed text instead of repeating the answers
+> with `all_fields`. Otherwise strangers can send their own texts through your website.
 
 **Own object class:** Choose **Create class from this form** to get a class with a
 matching field for each form field, already assigned. Or create a class with the

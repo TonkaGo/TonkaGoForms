@@ -28,6 +28,8 @@ const (
 	// document and every per-language one; the form honours a chosen
 	// e-mail only when it is in this checked set.
 	mailField = "mail_document"
+	// confirmField does the same for the e-mails to the visitor.
+	confirmField = "confirm_document"
 
 	maxRecipients = 10
 )
@@ -47,6 +49,13 @@ type delivery struct {
 	// Without recipients the mail goes to the address of the document.
 	Mail   int64  `json:"mail"`
 	MailTo string `json:"mail_to"`
+	// ReplyField is the e-mail field that gets the answers to this mail, ""
+	// is the first one.
+	ReplyField string `json:"reply_field"`
+	// ConfirmField is the e-mail field whose address gets the e-mail document
+	// Confirm. Without it the visitor receives nothing.
+	ConfirmField string `json:"confirm_field"`
+	Confirm      int64  `json:"confirm"`
 	// Message or Redirect is what the visitor sees after sending. Redirect
 	// is the ID of a page or a path.
 	Message  string `json:"message"`
@@ -61,14 +70,19 @@ func (d delivery) delivers() bool { return d.Entries || d.Mail > 0 }
 func readDelivery(data map[string]any) delivery {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	flag := func(name string) bool { value, _ := data[name].(bool); return value }
-	out := delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), EntryFolder: text("entry_folder"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha")}
-	// The default e-mail document is the first checked relation entry.
-	if list, _ := data[mailField].([]any); len(list) > 0 {
+	out := delivery{Target: text("target"), Entries: flag("entries"), EntryClass: text("entry_class"), EntryFolder: text("entry_folder"), MailTo: text("mail_to"), Message: text("message"), Redirect: text("redirect"), Captcha: flag("captcha"), ReplyField: text("reply_field"), ConfirmField: text("confirm_field")}
+	out.Mail, out.Confirm = firstDocument(data[mailField]), firstDocument(data[confirmField])
+	return out
+}
+
+// firstDocument is the default e-mail document of a checked relation.
+func firstDocument(relation any) int64 {
+	if list, _ := relation.([]any); len(list) > 0 {
 		if reference, _ := list[0].(map[string]any); reference["type"] == "document" {
-			out.Mail = number(reference["id"])
+			return number(reference["id"])
 		}
 	}
-	return out
+	return 0
 }
 
 // number reads a document id stored as a JSON number or int.
@@ -86,12 +100,12 @@ func number(value any) int64 {
 }
 
 // mailReferences reads the checked set of e-mail document ids from the
-// relation field. The form honours a chosen e-mail only when it is in
+// relation. The form honours a chosen e-mail only when it is in
 // this set, so an e-mail document the user may not view cannot be
 // smuggled in through the object editor or an import.
-func mailReferences(data map[string]any) map[int64]bool {
+func mailReferences(relation any) map[int64]bool {
 	allowed := map[int64]bool{}
-	if list, _ := data[mailField].([]any); len(list) > 0 {
+	if list, _ := relation.([]any); len(list) > 0 {
 		for _, entry := range list {
 			if reference, _ := entry.(map[string]any); reference["type"] == "document" {
 				if id := number(reference["id"]); id > 0 {
@@ -111,20 +125,16 @@ func needsMail(data map[string]any) bool {
 	return data[mailField] == nil && number(data["mail"]) > 0
 }
 
-// mailDocuments returns the relation entries for the default e-mail
-// document and every per-language one, the default first, deduplicated.
-func mailDocuments(defaultMail int64, perLanguage []int64) []any {
+// mailDocuments returns the relation entries for these e-mail documents
+// without duplicates. The default document comes first.
+func mailDocuments(ids []int64) []any {
 	refs := []any{}
 	seen := map[int64]bool{}
-	add := func(id int64) {
+	for _, id := range ids {
 		if id > 0 && !seen[id] {
 			seen[id] = true
 			refs = append(refs, map[string]any{"type": "document", "id": id})
 		}
-	}
-	add(defaultMail)
-	for _, id := range perLanguage {
-		add(id)
 	}
 	return refs
 }
@@ -133,7 +143,7 @@ func mailDocuments(defaultMail int64, perLanguage []int64) []any {
 // content.data stores as the checked mail_document relation. Zero and
 // empty texts overwrite; a missing value would keep the old one.
 func (d delivery) data() map[string]any {
-	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "entry_folder": d.EntryFolder, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha}
+	return map[string]any{"target": d.Target, "entries": d.Entries, "entry_class": d.EntryClass, "entry_folder": d.EntryFolder, "mail_to": d.MailTo, "message": d.Message, "redirect": d.Redirect, "captcha": d.Captcha, "reply_field": d.ReplyField, "confirm_field": d.ConfirmField}
 }
 
 // recipients reads plain addresses, separated by commas.
@@ -200,14 +210,29 @@ func (f *Forms) deliver(d *form.Definition, saved content, info Info) error {
 		}
 		// Not optional, even when the submission is saved: nobody may
 		// notice it there, so the visitor must not read a success message.
-		message := form.Mail{DocumentID: chosen.Mail, To: to}
-		for _, field := range d.Fields() {
-			if field.Kind == form.KindEmail {
-				message.ReplyToField = field.Name
-				break
+		message := form.Mail{DocumentID: chosen.Mail, To: to, ReplyToField: chosen.ReplyField}
+		if message.ReplyToField == "" {
+			for _, field := range d.Fields() {
+				if field.Kind == form.KindEmail {
+					message.ReplyToField = field.Name
+					break
+				}
 			}
+		} else if !isEmailField(d, message.ReplyToField) {
+			return &Problem{Text: "The field for replies is not an e-mail field of this form."}
 		}
 		d.Mail(message)
+	}
+	if chosen.ConfirmField != "" {
+		if !isEmailField(d, chosen.ConfirmField) {
+			return &Problem{Text: "Choose the e-mail field for the confirmation."}
+		}
+		if chosen.Confirm <= 0 {
+			return &Problem{Text: "Choose an e-mail document for the confirmation."}
+		}
+		// Optional: the submission has arrived already. An error would make
+		// the visitor send it again. The e-mail log shows the failure.
+		d.Mail(form.Mail{DocumentID: chosen.Confirm, ToField: chosen.ConfirmField, Optional: true})
 	}
 	if chosen.Entries {
 		folder, ok := cleanFolder(chosen.EntryFolder)
@@ -224,6 +249,11 @@ func (f *Forms) deliver(d *form.Definition, saved content, info Info) error {
 		})
 	}
 	return nil
+}
+
+func isEmailField(d *form.Definition, name string) bool {
+	field, ok := d.Field(name)
+	return ok && field.Kind == form.KindEmail
 }
 
 // saveEntry stores a submission as an unpublished object, in the class of the

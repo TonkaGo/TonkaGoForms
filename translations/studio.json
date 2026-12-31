@@ -200,7 +200,17 @@
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Wer diesen Ordner ansehen darf, kann die Einsendungen lesen. Ein fehlender Ordner wird angelegt. Lösche die Einsendungen, wenn du sie nicht mehr brauchst.",
     "The folder starts with a slash, for example /requests/contact.": "Der Ordner beginnt mit einem Schrägstrich, zum Beispiel /anfragen/kontakt.",
     "Choose a folder in which you may create objects.": "Wähle einen Ordner, in dem du Objekte anlegen darfst.",
-    "Choose a folder, not an object.": "Wähle einen Ordner, kein Objekt."
+    "Choose a folder, not an object.": "Wähle einen Ordner, kein Objekt.",
+    "Replies go to": "Antworten gehen an",
+    "First e-mail field": "Erstes E-Mail-Feld",
+    "Send the visitor a confirmation": "Dem Besucher eine Bestätigung senden",
+    "To the address from this field": "An die Adresse aus diesem Feld",
+    "The form has no e-mail field yet.": "Das Formular hat noch kein E-Mail-Feld.",
+    "E-mail document": "E-Mail-Dokument",
+    "Use an own e-mail document for visitors. Its CC and BCC receive the confirmation too. Anyone can enter the address of somebody else, so protect the form with a CAPTCHA.": "Verwende ein eigenes E-Mail-Dokument für Besucher. Auch dessen CC und BCC erhalten die Bestätigung. Jeder kann eine fremde Adresse eintragen, schütze das Formular deshalb mit einem CAPTCHA.",
+    "The field for replies is not an e-mail field of this form.": "Das Feld für Antworten ist kein E-Mail-Feld dieses Formulars.",
+    "Choose the e-mail field for the confirmation.": "Wähle das E-Mail-Feld für die Bestätigung.",
+    "Choose an e-mail document for the confirmation.": "Wähle ein E-Mail-Dokument für die Bestätigung."
   },
   "fr": {
     "Form builder": "Créateur de formulaires",
@@ -403,7 +413,17 @@
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Toute personne pouvant voir ce dossier peut lire les envois. Un dossier manquant est créé. Supprimez les envois quand vous n'en avez plus besoin.",
     "The folder starts with a slash, for example /requests/contact.": "Le dossier commence par une barre oblique, par exemple /demandes/contact.",
     "Choose a folder in which you may create objects.": "Choisissez un dossier dans lequel vous pouvez créer des objets.",
-    "Choose a folder, not an object.": "Choisissez un dossier, pas un objet."
+    "Choose a folder, not an object.": "Choisissez un dossier, pas un objet.",
+    "Replies go to": "Les réponses vont à",
+    "First e-mail field": "Premier champ e-mail",
+    "Send the visitor a confirmation": "Envoyer une confirmation au visiteur",
+    "To the address from this field": "À l'adresse de ce champ",
+    "The form has no e-mail field yet.": "Le formulaire n'a pas encore de champ e-mail.",
+    "E-mail document": "Document e-mail",
+    "Use an own e-mail document for visitors. Its CC and BCC receive the confirmation too. Anyone can enter the address of somebody else, so protect the form with a CAPTCHA.": "Utilisez un document e-mail propre aux visiteurs. Ses CC et BCC reçoivent aussi la confirmation. N'importe qui peut saisir l'adresse d'une autre personne : protégez donc le formulaire avec un CAPTCHA.",
+    "The field for replies is not an e-mail field of this form.": "Le champ pour les réponses n'est pas un champ e-mail de ce formulaire.",
+    "Choose the e-mail field for the confirmation.": "Choisissez le champ e-mail pour la confirmation.",
+    "Choose an e-mail document for the confirmation.": "Choisissez un document e-mail pour la confirmation."
   },
   "it": {
     "Form builder": "Generatore di moduli",
@@ -606,7 +626,17 @@
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Chi può vedere questa cartella può leggere gli invii. Una cartella mancante viene creata. Elimina gli invii quando non servono più.",
     "The folder starts with a slash, for example /requests/contact.": "La cartella inizia con una barra, per esempio /richieste/contatto.",
     "Choose a folder in which you may create objects.": "Scegli una cartella in cui puoi creare oggetti.",
-    "Choose a folder, not an object.": "Scegli una cartella, non un oggetto."
+    "Choose a folder, not an object.": "Scegli una cartella, non un oggetto.",
+    "Replies go to": "Le risposte vanno a",
+    "First e-mail field": "Primo campo e-mail",
+    "Send the visitor a confirmation": "Invia una conferma al visitatore",
+    "To the address from this field": "All'indirizzo di questo campo",
+    "The form has no e-mail field yet.": "Il modulo non ha ancora un campo e-mail.",
+    "E-mail document": "Documento e-mail",
+    "Use an own e-mail document for visitors. Its CC and BCC receive the confirmation too. Anyone can enter the address of somebody else, so protect the form with a CAPTCHA.": "Usa un documento e-mail apposito per i visitatori. Anche i suoi CC e BCC ricevono la conferma. Chiunque può inserire l'indirizzo di un'altra persona, quindi proteggi il modulo con un CAPTCHA.",
+    "The field for replies is not an e-mail field of this form.": "Il campo per le risposte non è un campo e-mail di questo modulo.",
+    "Choose the e-mail field for the confirmation.": "Scegli il campo e-mail per la conferma.",
+    "Choose an e-mail document for the confirmation.": "Scegli un documento e-mail per la conferma."
   },
   "es": {
     "Form builder": "Creador de formularios",
@@ -809,6 +839,16 @@
     "Everyone who may view this folder can read the submissions. A missing folder is created. Delete the submissions when you no longer need them.": "Quien pueda ver esta carpeta puede leer los envíos. Si la carpeta no existe, se crea. Borra los envíos cuando ya no los necesites.",
     "The folder starts with a slash, for example /requests/contact.": "La carpeta empieza con una barra, por ejemplo /solicitudes/contacto.",
     "Choose a folder in which you may create objects.": "Elige una carpeta en la que puedas crear objetos.",
-    "Choose a folder, not an object.": "Elige una carpeta, no un objeto."
+    "Choose a folder, not an object.": "Elige una carpeta, no un objeto.",
+    "Replies go to": "Las respuestas van a",
+    "First e-mail field": "Primer campo de correo",
+    "Send the visitor a confirmation": "Enviar una confirmación al visitante",
+    "To the address from this field": "A la dirección de este campo",
+    "The form has no e-mail field yet.": "El formulario aún no tiene un campo de correo.",
+    "E-mail document": "Documento de correo",
+    "Use an own e-mail document for visitors. Its CC and BCC receive the confirmation too. Anyone can enter the address of somebody else, so protect the form with a CAPTCHA.": "Usa un documento de correo propio para los visitantes. Su CC y su BCC también reciben la confirmación. Cualquiera puede introducir la dirección de otra persona, así que protege el formulario con un CAPTCHA.",
+    "The field for replies is not an e-mail field of this form.": "El campo para las respuestas no es un campo de correo de este formulario.",
+    "Choose the e-mail field for the confirmation.": "Elige el campo de correo para la confirmación.",
+    "Choose an e-mail document for the confirmation.": "Elige un documento de correo para la confirmación."
   }
 }

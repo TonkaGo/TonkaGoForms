@@ -168,6 +168,8 @@ type content struct {
 	// stored object, never persisted on its own; build honours a chosen
 	// e-mail only when it is in this set.
 	mailAllow map[int64]bool
+	// confirmAllow is the same for the e-mails to the visitor.
+	confirmAllow map[int64]bool
 	// mailLost tells that the form should send an e-mail but its document
 	// must not be used. A submission then fails instead of looking sent.
 	mailLost bool
@@ -178,7 +180,8 @@ func readContent(data map[string]any) content {
 	text := func(name string) string { value, _ := data[name].(string); return value }
 	out := content{Title: text("title"), SubmitLabel: text("submit_label"), Fields: text("fields"), delivery: readDelivery(data)}
 	out.SingleLanguage, _ = data["single_language"].(bool)
-	out.mailAllow, out.mailLost = mailReferences(data), needsMail(data)
+	out.mailAllow, out.mailLost = mailReferences(data[mailField]), needsMail(data)
+	out.confirmAllow = mailReferences(data[confirmField])
 	if saved := text("translations"); saved != "" && json.Unmarshal([]byte(saved), &out.Translations) != nil {
 		out.Translations = nil // changed by hand, the form still works
 	}
@@ -190,11 +193,8 @@ func (c content) data() map[string]any {
 	data["title"], data["submit_label"], data["fields"] = c.Title, c.SubmitLabel, c.Fields
 	// The e-mail documents (default and per-language) are stored as one
 	// checked relation, so the core verifies the view right on every save.
-	perLanguage := make([]int64, 0, len(c.Translations))
-	for _, language := range c.languages() {
-		perLanguage = append(perLanguage, c.Translations[language].Mail)
-	}
-	data[mailField] = mailDocuments(c.Mail, perLanguage)
+	mails, confirms := c.mails()
+	data[mailField], data[confirmField] = mailDocuments(mails), mailDocuments(confirms)
 	data["translations"], data["single_language"] = "", c.SingleLanguage
 	if len(c.Translations) > 0 {
 		saved, _ := json.Marshal(c.Translations) // only texts and numbers
@@ -246,6 +246,10 @@ func (f *Forms) build(ctx context.Context, saved content, info Info, languages [
 	if saved.Mail > 0 && !saved.mailAllow[saved.Mail] {
 		slog.WarnContext(ctx, "form e-mail document is not a checked reference, skipped", "form", info.ID, "mail", saved.Mail)
 		saved.Mail, saved.mailLost = 0, true
+	}
+	if saved.Confirm > 0 && !saved.confirmAllow[saved.Confirm] {
+		slog.WarnContext(ctx, "form confirmation is not a checked reference, not sent", "form", info.ID, "mail", saved.Confirm)
+		saved.Confirm, saved.ConfirmField = 0, ""
 	}
 	if id, ok := pageID(saved.Redirect); ok {
 		saved.Redirect = f.pageAddress(ctx, id)

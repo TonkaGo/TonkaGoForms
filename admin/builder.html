@@ -87,6 +87,23 @@
                   <div class="group" id="mail-settings" hidden>
                     <label>{{t "Recipients"}}<input name="mail_to" maxlength="500" placeholder="office@example.com" spellcheck="false"></label>
                     <p class="hint">{{t "Separate addresses with commas. If empty, the address of the e-mail document applies. The placeholder all_fields shows all answers."}}</p>
+                    <div class="choice" id="reply-row" hidden>
+                      <span>{{t "Replies go to"}}</span>
+                      <select name="reply_field" data-studio-filter="{{t "Replies go to"}}"></select>
+                    </div>
+                  </div>
+                  <label class="checkbox"><input type="checkbox" name="confirmation"> {{t "Send the visitor a confirmation"}}</label>
+                  <div class="group" id="confirm-settings" hidden>
+                    <div class="choice">
+                      <span>{{t "To the address from this field"}}</span>
+                      <select name="confirm_field" data-studio-filter="{{t "To the address from this field"}}"></select>
+                    </div>
+                    <p class="hint is-warning" id="confirm-hint" hidden>{{t "The form has no e-mail field yet."}}</p>
+                    <div class="choice">
+                      <span>{{t "E-mail document"}}<span class="hint" data-code></span></span>
+                      <input name="confirm" aria-label="{{t "E-mail document"}}" data-studio-reference="document" data-types="email" inputmode="numeric" maxlength="18">
+                    </div>
+                    <p class="hint">{{t "Use an own e-mail document for visitors. Its CC and BCC receive the confirmation too. Anyone can enter the address of somebody else, so protect the form with a CAPTCHA."}}</p>
                   </div>
                   <div class="choice" id="target-row">
                     <span>{{t "Action of the project"}}</span>
